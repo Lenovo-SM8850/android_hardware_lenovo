@@ -76,8 +76,6 @@
     <bool name="skip_restoring_network_selection">true</bool>
     <integer name="config_default_cellular_usage_setting">-1</integer>
     <integer name="max_allowed_data_mode">2</integer>
-    <string name="config_mms_user_agent" translatable="false">Android-Mms/2.0</string>
-    <string name="config_mms_user_agent_profile_url" translatable="false">http://www.google.com/oha/rdf/ua-profile-kila.xml</string>
     <string name="config_persistentDataPackageName" translatable="false">com.google.android.gms</string>
     <string name="config_qualified_networks_service_package" translatable="false">vendor.qti.iwlan</string>
     <string name="config_wlan_data_service_package" translatable="false">vendor.qti.iwlan</string>
