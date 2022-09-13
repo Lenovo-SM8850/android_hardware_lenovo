@@ -52,8 +52,6 @@
         <item>7,1</item>
     </string-array>
     <bool name="config_automatic_brightness_available">true</bool>
-    <bool name="config_bluetooth_hfp_inband_ringing_support">true</bool>
-    <bool name="config_bluetooth_le_peripheral_mode_supported">true</bool>
     <bool name="config_carrier_volte_available">true</bool>
     <bool name="config_device_volte_available">true</bool>
     <bool name="config_device_vt_available">true</bool>
