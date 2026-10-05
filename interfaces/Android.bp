@@ -1,6 +1,33 @@
 // SPDX-License-Identifier: Apache-2.0
 
 aidl_interface {
+    name: "vendor.dolby.dvs",
+    owner: "lenovo",
+    vendor_available: true,
+    local_include_dir: "dvs",
+    srcs: ["dvs/vendor/dolby/dvs/*.aidl"],
+    stability: "vintf",
+    backend: {
+        cpp: {
+            enabled: false,
+        },
+        ndk: {
+            enabled: true,
+        },
+        java: {
+            sdk_version: "module_current",
+        },
+    },
+    frozen: true,
+    versions_with_info: [
+        {
+            version: "1",
+            imports: [],
+        },
+    ],
+}
+
+aidl_interface {
     name: "vendor.lenovo.hardware.lightring",
     owner: "lenovo",
     vendor_available: true,
