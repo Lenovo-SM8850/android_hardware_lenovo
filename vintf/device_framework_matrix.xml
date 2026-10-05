@@ -16,4 +16,12 @@
     <avb>
         <vbmeta-version>1.0</vbmeta-version>
     </avb>
+    <hal format="aidl" optional="true">
+        <name>vendor.lenovo.hardware.battery</name>
+        <version>1-5</version>
+        <interface>
+            <name>IBattery</name>
+            <instance>default</instance>
+        </interface>
+    </hal>
 </compatibility-matrix>
