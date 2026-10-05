@@ -1,0 +1,3 @@
+-keep class io.github.miner7222.pen.* {
+  *;
+}

@@ -1,0 +1,34 @@
+//
+// SPDX-FileCopyrightText: 2025 The LineageOS Project
+// SPDX-License-Identifier: Apache-2.0
+//
+
+android_app {
+    name: "LenovoPen",
+
+    srcs: ["src/**/*.kt"],
+
+    static_libs: [
+        "vendor.lineage.touch-V1-java",
+    ],
+
+    certificate: "platform",
+    platform_apis: true,
+    privileged: true,
+    system_ext_specific: true,
+
+    optimize: {
+        proguard_flags_files: ["proguard.flags"],
+    },
+    required: [
+        "default-permissions_io.github.miner7222.pen",
+    ],
+}
+
+prebuilt_etc {
+    name: "default-permissions_io.github.miner7222.pen",
+    system_ext_specific: true,
+    src: "default-permissions_io.github.miner7222.pen.xml",
+    sub_dir: "default-permissions",
+    filename_from_src: true,
+}
