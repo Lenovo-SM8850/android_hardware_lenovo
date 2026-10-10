@@ -18,3 +18,8 @@
 /vendor/bin/hw/android\.hardware\.biometrics\.fingerprint-service\.gfcap    u:object_r:hal_fingerprint_default_exec:s0
 /dev/goodix_fp    u:object_r:fingerprint_device:s0
 /vendor/bin/vendor\.lenovo\.cover                         u:object_r:lenovo_cover_exec:s0
+
+# MCFG loader
+/vendor/bin/vendor\.lenovo\.mcfg-loader u:object_r:vendor_lenovo_mcfg_loader_exec:s0
+/vendor/bin/vendor\.lenovo\.mcfg-restart u:object_r:vendor_lenovo_mcfg_restart_exec:s0
+/data/vendor/mcfg-loader(/.*)? u:object_r:vendor_lenovo_mcfg_data_file:s0

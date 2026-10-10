@@ -41,6 +41,14 @@
         </interface>
     </hal>
     <hal format="aidl" optional="true">
+        <name>vendor.lenovo.hardware.mcfg</name>
+        <version>1</version>
+        <interface>
+            <name>IMcfgLoader</name>
+            <instance>default</instance>
+        </interface>
+    </hal>
+    <hal format="aidl" optional="true">
         <name>vendor.lenovo.hardware.touchscreen</name>
         <version>1-5</version>
         <interface>

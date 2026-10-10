@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+service vendor.lenovo.mcfg-loader /vendor/bin/vendor.lenovo.mcfg-loader
+    class hal
+    user radio
+    group radio system
+    interface aidl vendor.lenovo.hardware.mcfg.IMcfgLoader/default
+    disabled
+    oneshot
+
+on post-fs-data
+    mkdir /data/vendor/mcfg-loader 0700 radio radio
+    restorecon_recursive /data/vendor/mcfg-loader
+
+on boot
+    start vendor.lenovo.mcfg-loader

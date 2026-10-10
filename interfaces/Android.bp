@@ -24,3 +24,28 @@ aidl_interface {
     frozen: true,
 
 }
+
+aidl_interface {
+    name: "vendor.lenovo.hardware.mcfg",
+    owner: "lenovo",
+    vendor_available: true,
+    local_include_dir: "mcfg",
+    srcs: ["mcfg/vendor/lenovo/hardware/mcfg/*.aidl"],
+    stability: "vintf",
+    backend: {
+        cpp: {
+            enabled: false,
+        },
+        java: {
+            sdk_version: "system_current",
+        },
+    },
+    versions_with_info: [
+        {
+            version: "1",
+            imports: [],
+        },
+
+    ],
+    frozen: true,
+}
