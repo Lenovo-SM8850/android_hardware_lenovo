@@ -28,6 +28,7 @@ public final class CarrierOverridesFragment extends SettingsBasePreferenceFragme
             new SubscriptionManager.OnSubscriptionsChangedListener() {
                 @Override
                 public void onSubscriptionsChanged() {
+                    if (!isResumed() || getContext() == null) return;
                     followSubscription();
                 }
             };
