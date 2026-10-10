@@ -5,3 +5,7 @@ vendor_public_prop(vendor_lenovotb_init_prop)
 typeattribute vendor_lenovotb_init_prop lgsi_core_property_type;
 vendor_public_prop(vendor_lgsi_battery_prop)
 typeattribute vendor_lgsi_battery_prop lgsi_core_property_type;
+
+vendor_internal_prop(vendor_lenovo_mcfg_restart_prop)
+
+neverallow { domain -vendor_lenovo_mcfg_loader -init -vendor_init } vendor_lenovo_mcfg_restart_prop:property_service set;

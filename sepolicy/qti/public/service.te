@@ -1,1 +1,2 @@
 type hal_lightring_service, service_manager_type, hal_service_type;
+type hal_lenovo_mcfg_service, hal_service_type, protected_service, service_manager_type;

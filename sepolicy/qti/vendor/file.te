@@ -15,3 +15,6 @@ type vendor_sysfs_lenovo_charging_control, fs_type, sysfs_type;
 type thp_device, dev_type;
 type input_agent_device, dev_type;
 type vendor_sysfs_thp_screen_state, fs_type, sysfs_type;
+
+# MCFG loader profiles and journal
+type vendor_lenovo_mcfg_data_file, file_type, data_file_type;

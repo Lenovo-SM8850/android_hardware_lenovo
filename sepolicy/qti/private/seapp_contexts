@@ -1,1 +1,2 @@
 user=system seinfo=platform name=io.github.miner7222.halo domain=legionhalo_app type=system_app_data_file
+user=system seinfo=platform name=io.github.miner7222.mcfg isPrivApp=true domain=lenovo_mcfg_coordinator type=system_app_data_file
