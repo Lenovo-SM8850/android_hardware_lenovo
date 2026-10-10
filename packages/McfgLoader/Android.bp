@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: Apache-2.0
+android_app {
+    name: "LenovoMcfgLoader",
+    srcs: ["src/**/*.java"],
+    certificate: "platform",
+    platform_apis: true,
+    system_ext_specific: true,
+    privileged: true,
+    privapp_allowlist: "privapp-permissions-io.github.miner7222.mcfg.xml",
+    static_libs: [
+        "vendor.lenovo.hardware.mcfg-V1-java",
+        "SettingsLib",
+        "androidx.preference_preference",
+    ],
+    optimize: {
+        enabled: false,
+    },
+}
