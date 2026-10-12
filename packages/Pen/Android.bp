@@ -10,6 +10,7 @@ android_app {
     platform_apis: true,
     system_ext_specific: true,
     privileged: true,
+    privapp_allowlist: "privapp-permissions-io.github.miner7222.pen.xml",
     required: ["default-permissions_io.github.miner7222.pen"],
     static_libs: [
         "vendor.lineage.touch-V1-java",
