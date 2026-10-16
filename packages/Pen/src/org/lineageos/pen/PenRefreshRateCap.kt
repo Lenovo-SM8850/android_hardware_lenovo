@@ -13,6 +13,7 @@ import android.os.UserHandle
 import android.provider.Settings
 import android.util.Log
 import android.view.Display
+import org.evolution.display.RefreshRateManager
 import vendor.lineage.touch.IHighTouchPollingRate
 
 internal class PenRefreshRateCap(private val context: Context, private val handler: Handler) {
@@ -20,6 +21,11 @@ internal class PenRefreshRateCap(private val context: Context, private val handl
     private val journal = context.createDeviceProtectedStorageContext()
         .getSharedPreferences("pen_refresh_restore", Context.MODE_PRIVATE)
     private val rate = PenSettings.refreshRate(context)
+    private val manager by lazy {
+        // EvoX's helper needs a display-associated context, unlike a plain Service context.
+        val display = displayManager.getDisplay(Display.DEFAULT_DISPLAY)
+        display?.let { context.createDisplayContext(it).getSystemService(RefreshRateManager::class.java) }
+    }
     private var user = -1
     private var active = false
     private var pollingActive = false
@@ -35,7 +41,7 @@ internal class PenRefreshRateCap(private val context: Context, private val handl
     }
     private val observer = object : ContentObserver(handler) {
         override fun onChange(selfChange: Boolean) {
-            if (active || pollingActive) applyRefresh()
+            if (active || pollingActive) apply()
         }
     }
 
@@ -43,6 +49,14 @@ internal class PenRefreshRateCap(private val context: Context, private val handl
         if (!observing) {
             context.contentResolver.registerContentObserver(
                 Settings.Secure.getUriFor(PenSettings.REFRESH_RATE_LIMIT), false, observer, UserHandle.USER_ALL)
+            for (key in listOf("touch_policy_session", "game_pen_input")) {
+                context.contentResolver.registerContentObserver(
+                    Settings.Secure.getUriFor(key), false, observer, UserHandle.USER_ALL)
+            }
+            for (key in EVOX_KEYS) {
+                context.contentResolver.registerContentObserver(
+                    Settings.System.getUriFor(key), false, observer, UserHandle.USER_ALL)
+            }
             observing = true
         }
         if (journal.contains("user")) restore(journal.getInt("user", 0))
@@ -96,13 +110,22 @@ internal class PenRefreshRateCap(private val context: Context, private val handl
 
     private fun applyRefresh() {
         try {
-            val enabled = Settings.Secure.getIntForUser(context.contentResolver,
-                PenSettings.REFRESH_RATE_LIMIT, 1, ActivityManager.getCurrentUser()) != 0
             requestRefreshRate(
-                if (active && enabled && ActivityManager.getCurrentUser() == user) rate ?: 0f else 0f)
+                if (active && limitEnabled() && ActivityManager.getCurrentUser() == user) rate ?: 0f else 0f)
         } catch (e: Exception) {
             Log.e(TAG, "Cannot apply pen refresh rate cap", e)
         }
+    }
+
+    private fun limitEnabled() = Settings.Secure.getIntForUser(context.contentResolver,
+        PenSettings.REFRESH_RATE_LIMIT, 1, ActivityManager.getCurrentUser()) != 0 && !gameBlocksPen()
+
+    private fun gameBlocksPen(): Boolean {
+        val currentUser = ActivityManager.getCurrentUser()
+        return !Settings.Secure.getStringForUser(context.contentResolver,
+            "touch_policy_session", currentUser).isNullOrEmpty() &&
+            Settings.Secure.getIntForUser(context.contentResolver,
+                "game_pen_input", 0, currentUser) == 0
     }
 
     private fun requestRefreshRate(value: Float, force: Boolean = false) {
@@ -117,18 +140,55 @@ internal class PenRefreshRateCap(private val context: Context, private val handl
     }
 
     private fun apply() {
-        if (rate == null) return
+        val cap = rate ?: return
         if (ActivityManager.getCurrentUser() != user) {
             release()
             return
         }
         applyRefresh()
-        applyPolling()
+        try {
+            val resolver = context.createContextAsUser(UserHandle.of(user), 0).contentResolver
+            if (active && limitEnabled()) {
+                // EvoX votes for extreme/per-app rates at priority 24, above the display request (18).
+                // Its manager must update the cached policy too; changing the string alone is insufficient.
+                val extreme = Settings.System.getString(resolver, Settings.System.EXTREME_REFRESH_RATE)
+                updateSavedChoice(Settings.System.EXTREME_REFRESH_RATE, extreme)
+                if (extreme == "1" && manager != null &&
+                    save(Settings.System.EXTREME_REFRESH_RATE, extreme, "0")) {
+                    manager?.setExtremeRefreshRateEnabled(false)
+                }
+                val config = Settings.System.getString(resolver, Settings.System.REFRESH_RATE_CONFIG_CUSTOM)
+                val entries = parseConfig(config)
+                for ((pkg, value) in entries) {
+                    val key = "app:$pkg"
+                    updateSavedChoice(key, value.toString())
+                    if (value > cap && manager != null && save(key, value.toString(), cap.toInt().toString())) {
+                        manager?.setRefreshRateForPackage(pkg, cap.toInt())
+                    }
+                }
+                // Removing a custom app entry is a user choice, not a reason to resurrect it.
+                for (key in savedKeys().filter { it.startsWith("app:") }) {
+                    if (!entries.containsKey(key.removePrefix("app:"))) drop(key)
+                }
+            } else if (savedKeys().any { it != "polling" }) {
+                // The limit was switched off or released: give the overridden rates back.
+                restore(user, refreshOnly = true)
+            }
+            applyPolling()
+        } catch (e: Exception) {
+            Log.e(TAG, "Cannot apply pen refresh rate cap", e)
+        }
     }
 
     private fun applyPolling() {
         if (!hasHighPolling) return
         try {
+            if (gameBlocksPen()) {
+                // Touch policy owns the firmware mode while a game blocks pen input.
+                // Do not restore this journal over its high-reporting request.
+                if (journal.contains("applied:polling")) drop("polling")
+                return
+            }
             // Keep high polling disabled while the pen session remains ready.
             if (pollingActive) {
                 val polling = pollingService()
@@ -173,6 +233,7 @@ internal class PenRefreshRateCap(private val context: Context, private val handl
 
     private fun restore(savedUser: Int, refreshOnly: Boolean = false) {
         val cr = context.createContextAsUser(UserHandle.of(savedUser), 0).contentResolver
+        val currentUser = ActivityManager.getCurrentUser() == savedUser
         for (key in savedKeys().filter { !refreshOnly || it != "polling" }) {
             try {
                 val original = journal.getString("original:$key", null)
@@ -185,7 +246,22 @@ internal class PenRefreshRateCap(private val context: Context, private val handl
                     val polling = pollingService() ?: error("High touch polling service unavailable")
                     val raw = if (polling.enabled) "1" else "0"
                     if (raw == applied) polling.enabled = original == "1"
+                } else if (key.startsWith("app:")) {
+                    val pkg = key.removePrefix("app:")
+                    val config = parseConfig(Settings.System.getString(cr, Settings.System.REFRESH_RATE_CONFIG_CUSTOM))
+                    if (config[pkg]?.toString() == applied && original != null) {
+                        if (currentUser && manager != null) {
+                            manager?.setRefreshRateForPackage(pkg, original.toInt())
+                        } else {
+                            config[pkg] = original.toInt()
+                            check(Settings.System.putString(cr, Settings.System.REFRESH_RATE_CONFIG_CUSTOM,
+                                config.entries.joinToString(";") { "${it.key},${it.value}" } + ";"))
+                        }
+                    }
                 } else if (Settings.System.getString(cr, key) == applied) {
+                    if (key == Settings.System.EXTREME_REFRESH_RATE && currentUser && manager != null) {
+                        manager?.setExtremeRefreshRateEnabled(original == "1")
+                    }
                     check(Settings.System.putString(cr, key, original))
                 }
                 drop(key)
@@ -197,7 +273,18 @@ internal class PenRefreshRateCap(private val context: Context, private val handl
         if (savedKeys().isEmpty()) journal.edit().clear().commit()
     }
 
+    private fun parseConfig(raw: String?): LinkedHashMap<String, Int> {
+        val entries = linkedMapOf<String, Int>()
+        raw?.split(';')?.forEach {
+            val fields = it.split(',')
+            if (fields.size == 2) fields[1].toIntOrNull()?.let { rate -> entries[fields[0]] = rate }
+        }
+        return entries
+    }
+
     companion object {
         private const val TAG = "LenovoPenRefreshRate"
+        private val EVOX_KEYS = listOf(Settings.System.EXTREME_REFRESH_RATE,
+            Settings.System.REFRESH_RATE_CONFIG_CUSTOM)
     }
 }
