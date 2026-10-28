@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0
+type vendor_gameperf, domain;
+typeattribute vendor_gameperf mlstrustedsubject;
+type vendor_gameperf_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(vendor_gameperf)
+hal_server_domain(vendor_gameperf, hal_gameperf)
+binder_use(vendor_gameperf)
+hal_client_domain(vendor_gameperf, vendor_hal_perf)
+set_prop(vendor_gameperf, vendor_lenovo_game_thermal_case_prop)
+set_prop(vendor_init, vendor_lenovo_game_thermal_case_prop)
+r_dir_file(vendor_gameperf, sysfs_thermal)
+r_dir_file(vendor_gameperf, sysfs_devices_system_cpu)
+r_dir_file(vendor_gameperf, vendor_sysfs_kgsl)
+allow vendor_gameperf sysfs:dir r_dir_perms;
+allow vendor_gameperf sysfs:lnk_file read;
+# Read only game UID/start-time/death identity, without affinity or scheduling rights.
+allow vendor_gameperf proc:dir search;
+allow vendor_gameperf appdomain:dir { search getattr };
+allow vendor_gameperf appdomain:file { open read getattr };
