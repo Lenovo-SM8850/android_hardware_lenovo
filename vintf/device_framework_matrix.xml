@@ -71,4 +71,12 @@
             <instance>default</instance>
         </interface>
     </hal>
+    <hal format="aidl" optional="true">
+        <name>io.github.miner7222.gameperf</name>
+        <version>1</version>
+        <interface>
+            <name>IGamePerf</name>
+            <instance>default</instance>
+        </interface>
+    </hal>
 </compatibility-matrix>
