@@ -24,3 +24,4 @@
 /vendor/bin/vendor\.lenovo\.mcfg-loader u:object_r:vendor_lenovo_mcfg_loader_exec:s0
 /vendor/bin/vendor\.lenovo\.mcfg-restart u:object_r:vendor_lenovo_mcfg_restart_exec:s0
 /data/vendor/mcfg-loader(/.*)? u:object_r:vendor_lenovo_mcfg_data_file:s0
+/vendor/bin/hw/io\.github\.miner7222\.gameperf-service u:object_r:vendor_gameperf_exec:s0
