@@ -8,4 +8,5 @@
     hal_lightring_service
     hal_lenovo_mcfg_service
     hal_gameperf_service
+    hal_game_tuning_service
     hal_touch_policy_service))
