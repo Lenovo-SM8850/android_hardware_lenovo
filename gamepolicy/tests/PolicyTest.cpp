@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "Policy.h"
+#include "Tests.h"
 #include "Threads.h"
 #include <tinyxml2.h>
 #include <algorithm>
@@ -45,7 +46,7 @@ void real(const char* stock, const char* overlay) {
     size_t sceneRows = 0, metadata = 0;
     for (const auto& [pkg, list] : policy.sceneLists) metadata += list.size();
     for (const auto& [pkg, modes] : policy.games) for (const auto& [name, mode] : modes) {
-        sceneRows += mode.scenes.size();
+        sceneRows += name == "chaoshen" ? 0 : mode.scenes.size(); // The maximum mode is a tuning base only.
         require(mode.scenes.size() == modes.at("Balance").scenes.size(), "Profile scene inheritance lost");
         for (const auto& [id, scene] : mode.scenes) {
             require(scene.timeMs > 0 && id >= 0 && id <= 100000, "Invalid real scene row");
@@ -71,6 +72,7 @@ void real(const char* stock, const char* overlay) {
     size_t hints = 0, bound = 0, rt = 0, delays = 0, fps = 0;
     std::map<int, size_t> accepted, dropped;
     for (const auto& [pkg, modes] : policy.games) for (const auto& [name, mode] : modes) {
+        if (name == "chaoshen") continue;
         hints += mode.perfHints.size(); bound += mode.bindCore.size(); rt += mode.schedulers.size();
         delays += mode.delayMs > 0;
         fps += Policy::fpsEnabled(mode, pkg);
@@ -84,7 +86,7 @@ void real(const char* stock, const char* overlay) {
     }
     for (const auto& diagnostic : policy.diagnostics) {
         auto pos = diagnostic.find("/PerfHint 0x");
-        if (pos != std::string::npos) ++dropped[std::stoi(diagnostic.substr(pos + 10), nullptr, 16)];
+        if (pos != std::string::npos && diagnostic.find("/chaoshen/") == std::string::npos) ++dropped[std::stoi(diagnostic.substr(pos + 10), nullptr, 16)];
     }
     require(hints > 100 && bound > 200 && rt >= 6 && delays >= 3, "Missing phase 2 real coverage");
     if (policy.version == "20260907")
@@ -107,6 +109,7 @@ void real(const char* stock, const char* overlay) {
         std::cout << "PERF_DROP opcode=0x" << std::hex << opcode << std::dec << " count=" << count << '\n';
     int clamped = 0;
     for (const auto& [pkg, definitions] : unresolved.games) for (const auto& [name, mode] : definitions) {
+        if (name == "chaoshen") continue;
         for (size_t i = 0; i < mode.bands.size(); ++i) for (int r = 0; r < 3; ++r) {
             const auto& before = mode.bands[i].bounds[r];
             const int last = actual[r].size() - 1;
@@ -174,6 +177,54 @@ void real(const char* stock, const char* overlay) {
               << " modes=" << modes << " clamped=" << clamped << " aliases=" << policy.overlay.aliases.size()
               << " diagnostics=" << policy.diagnostics.size() << '\n';
     for (const auto& diagnostic : policy.diagnostics) std::cout << "DIAGNOSTIC " << diagnostic << '\n';
+}
+void brokenEntries(const std::filesystem::path& directory) {
+    const auto stock = directory / "broken.xml", overlay = directory / "broken-overlay.xml";
+    write(stock, R"(<GameOptPolicy version="test"><PreEnv>
+      <CPU><cluster name="Gold" min="0x40800000" max="0x40804000">384000 1000000 2000000</cluster>
+      <cluster name="Prime" min="0x40800200" max="0x40804200">768000 2000000 3000000</cluster></CPU>
+      <GPU><cluster name="Gpu" min="0x42804000" max="0x42808000">1000000000 800000000 600000000</cluster></GPU>
+      </PreEnv><GamePolicy><Game pkg="default"><Mode name="Balance" id="1"/></Game>
+      <Game pkg="mislabeled"><Mode name="Savage" id="1"><ThermalSceneCode>100</ThermalSceneCode></Mode>
+      <Mode name="PowerSave" id="4"/><Mode name="Savage" id="2"><ThermalSceneCode>200</ThermalSceneCode></Mode>
+      <Mode name="Savage" id="34"><ThermalSceneCode>400</ThermalSceneCode></Mode></Game>
+      <Game pkg="no.balance"><Mode name="Savage" id="2"/></Game>
+      <Game pkg="bad.sensor"><ThermalTempType>9</ThermalTempType><Mode name="Balance" id="1"/></Game>
+      <Game pkg="after"><Mode name="Balance" id="1"/></Game>
+      <Game pkg="fresh.pkg,after"><Mode name="Balance" id="1"/></Game>
+      <Game pkg="twice.pkg,twice.pkg"><Mode name="Balance" id="1"/></Game>
+      </GamePolicy></GameOptPolicy>)");
+    write(overlay, R"(<game-policy version="1"><mode id="1" profile="Balance"/><mode id="2" profile="Savage"/><mode id="3" profile="PowerSave"/>
+      <safety sensor="quiet-therm" hysteresisC="1" sampleMs="1000">
+      <resource name="Gold" ceiling="1800000" opps="unused"/>
+      <resource name="Prime" ceiling="2500000" opps="unused"/>
+      <resource name="Gpu" ceiling="900000000" opps="unused"/></safety></game-policy>)");
+    Policy policy; std::string error;
+    require(policy.load(stock, overlay, &error), error.c_str());
+    const auto& mislabeled = policy.games.at("mislabeled");
+    require(mislabeled.at("Balance").thermalCase == 100 && mislabeled.at("Savage").thermalCase == 200,
+            "Mode id did not decide a mislabeled mode");
+    require(!policy.games.count("no.balance") && !policy.games.count("bad.sensor") && policy.games.count("after"),
+            "A broken game was kept or stopped the following ones");
+    const auto inSource = [&](const char* name) {
+        return std::count_if(policy.sources.begin(), policy.sources.end(), [&](const auto& source) {
+            return std::find(source.packages.begin(), source.packages.end(), name) != source.packages.end();
+        });
+    };
+    require(!policy.games.count("fresh.pkg") && !policy.games.count("twice.pkg") &&
+            inSource("fresh.pkg") == 0 && inSource("twice.pkg") == 0,
+            "A rejected duplicate row was partially published");
+    require(policy.games.count("after") && inSource("after") == 1,
+            "The first owner of a duplicated package was lost");
+    const auto reported = [&](const char* text) {
+        return std::any_of(policy.diagnostics.begin(), policy.diagnostics.end(),
+                           [&](const auto& d) { return d.find(text) != std::string::npos; });
+    };
+    require(reported("fresh.pkg,after: Skipped: Duplicate package: after") &&
+            reported("twice.pkg,twice.pkg: Skipped: Duplicate package: twice.pkg"),
+            "A rejected duplicate row went unreported");
+    require(reported("mislabeled/Balance") && reported("no.balance") && reported("bad.sensor"),
+            "A broken entry went unreported");
 }
 void synthetic(const std::filesystem::path& directory) {
     const auto stock = directory / "policy.xml", overlay = directory / "overlay.xml";
@@ -803,6 +854,7 @@ int main(int argc, char** argv) {
         require(argc == 6, "Usage: check WUJI_XML WUJI_OVERLAY BALDUR_XML BALDUR_OVERLAY TEMP_DIR");
         real(argv[1], argv[2]); real(argv[3], argv[4]);
         std::filesystem::create_directories(argv[5]);
+        brokenEntries(argv[5]);
         synthetic(argv[5]);
         feedback(argv[5]);
         scenes(argv[5]);
@@ -810,6 +862,9 @@ int main(int argc, char** argv) {
         threadRecovery(argv[5]);
         recurringCost(argv[5]);
         jankFeedback(argv[5]);
+        tuningTests(argv[1], argv[2], argv[3], argv[4], argv[5]);
+        recorderTests(argv[5]);
+        analysisTests(argv[3], argv[4]);
         return 0;
     } catch (const std::exception& e) { std::cerr << "FAIL " << e.what() << '\n'; return 1; }
 }

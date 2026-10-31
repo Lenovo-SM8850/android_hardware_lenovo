@@ -3,7 +3,7 @@ cc_library_static {
     name: "liblenovo_gamepolicy",
     vendor: true,
     host_supported: true,
-    srcs: ["Policy.cpp", "Threads.cpp"],
+    srcs: ["Policy.cpp", "Threads.cpp", "Tuning.cpp", "Analysis.cpp", "Recorder.cpp"],
     shared_libs: ["libtinyxml2"],
     export_include_dirs: ["."],
     cflags: ["-Wall", "-Wextra", "-Werror", "-fexceptions"],
@@ -17,7 +17,8 @@ cc_binary {
     srcs: ["service.cpp"],
     static_libs: ["liblenovo_gamepolicy"],
     shared_libs: [
-        "io.github.miner7222.gamepolicy-V1-ndk",
+        "io.github.miner7222.gamepolicy-V2-ndk",
+        "vendor.lenovo.hardware.gametuning-V2-ndk",
         "libbinder_ndk", "libbase", "liblog", "libdl", "libtinyxml2",
     ],
     init_rc: ["vendor.lenovo.game-policy.rc"],
@@ -28,7 +29,12 @@ cc_binary {
 
 cc_binary_host {
     name: "lenovo-gamepolicy-check",
-    srcs: ["tests/PolicyTest.cpp"],
+    srcs: [
+        "tests/PolicyTest.cpp",
+        "tests/TuningTest.cpp",
+        "tests/RecorderTest.cpp",
+        "tests/AnalysisTest.cpp",
+    ],
     static_libs: ["liblenovo_gamepolicy"],
     shared_libs: ["libtinyxml2"],
     cflags: ["-Wall", "-Wextra", "-Werror", "-fexceptions"],
