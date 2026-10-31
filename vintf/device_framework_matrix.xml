@@ -64,6 +64,14 @@
         </interface>
     </hal>
     <hal format="aidl" optional="true">
+        <name>vendor.lenovo.hardware.gametuning</name>
+        <version>1</version>
+        <interface>
+            <name>IGameTuning</name>
+            <instance>default</instance>
+        </interface>
+    </hal>
+    <hal format="aidl" optional="true">
         <name>vendor.lenovo.hardware.touchpolicy</name>
         <version>1</version>
         <interface>
@@ -73,7 +81,7 @@
     </hal>
     <hal format="aidl" optional="true">
         <name>io.github.miner7222.gameperf</name>
-        <version>1</version>
+        <version>1-2</version>
         <interface>
             <name>IGamePerf</name>
             <instance>default</instance>
