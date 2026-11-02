@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 android_app {
     name: "LenovoVideoMotion",
-    srcs: ["src/**/*.kt"],
+    srcs: [
+        "src/**/*.kt",
+        ":lenovo-settings-content-width",
+    ],
     resource_dirs: ["res"],
     certificate: "platform",
     platform_apis: true,
