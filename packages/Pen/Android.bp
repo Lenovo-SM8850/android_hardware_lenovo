@@ -12,6 +12,7 @@ android_app {
         "androidx.preference_preference",
         "SettingsLib",
         "vendor.lenovo.hardware.pen-V1-java",
+        "vendor.lenovo.hardware.touchpolicy-V1-java",
         "vendor.lineage.touch-V1-java",
     ],
 
