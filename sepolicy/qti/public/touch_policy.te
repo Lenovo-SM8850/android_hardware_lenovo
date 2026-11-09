@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+hal_attribute(touch_policy)
+type hal_touch_policy_service, service_manager_type, hal_service_type;
+
+allow hal_lineage_touch_server hal_touch_policy_service:service_manager { add find };
+neverallow { domain -hal_lineage_touch_server } hal_touch_policy_service:service_manager add;
+allow hal_touch_policy_client hal_touch_policy_service:service_manager find;
+binder_call(hal_touch_policy_client, hal_lineage_touch_server)
+binder_call(hal_lineage_touch_server, hal_touch_policy_client)

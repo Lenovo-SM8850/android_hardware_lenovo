@@ -76,3 +76,28 @@ aidl_interface {
     ],
     frozen: true,
 }
+
+aidl_interface {
+    name: "vendor.lenovo.hardware.touchpolicy",
+    owner: "lenovo",
+    vendor_available: true,
+    local_include_dir: "touchpolicy",
+    srcs: ["touchpolicy/vendor/lenovo/hardware/touchpolicy/*.aidl"],
+    stability: "vintf",
+    backend: {
+        cpp: {
+            enabled: false,
+        },
+        java: {
+            sdk_version: "module_current",
+        },
+    },
+    versions_with_info: [
+        {
+            version: "1",
+            imports: [],
+        },
+    ],
+    frozen: true,
+
+}
