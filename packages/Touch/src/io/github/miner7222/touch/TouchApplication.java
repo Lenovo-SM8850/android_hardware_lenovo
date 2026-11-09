@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.github.miner7222.touchrotation;
+package io.github.miner7222.touch;
 
 import android.app.Application;
 import android.hardware.display.DisplayManager;
@@ -16,7 +16,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 /** Applies the internal display rotation to Lenovo edge rejection. No settings UI. */
-public final class TouchscreenRotationApplication extends Application
+public final class TouchApplication extends Application
         implements DisplayManager.DisplayListener {
     private static final String TAG = "LenovoTouchscreenRotation";
     private static final long RETRY_DELAY_MS = 1000;
