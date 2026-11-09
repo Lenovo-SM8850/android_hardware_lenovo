@@ -9,11 +9,10 @@ allow pen_app system_api_service:service_manager find;
 # LenovoPen receives NVT identity and battery uevents.
 allow pen_app self:netlink_kobject_uevent_socket { create read setopt bind };
 
-# LenovoPen reports controller type and connection through init, never by writing proc nodes.
 set_prop(pen_app, lenovo_pen_type_prop)
-set_prop(pen_app, lenovo_pen_support_prop)
 set_prop(pen_app, lenovo_pen_haptics_prop)
 set_prop(pen_app, lenovo_pen_eraser_prop)
 
 hal_client_domain(pen_app, hal_lineage_accessories)
 hal_client_domain(pen_app, hal_lineage_touch)
+hal_client_domain(pen_app, hal_touch_policy)
