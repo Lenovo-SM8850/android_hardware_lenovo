@@ -676,9 +676,9 @@ class Service final : public BnGamePolicy {
     // Pure with respect to the session: a record that is not enabled or not allowed
     // yields the stock mode.
     Resolved resolveWith(const std::optional<TuningRecord>& record, const std::string& pkg, int mode,
-                         bool allowTuned) const {
+                         bool allowTuned, int gpp = 0) const {
         Resolved r;
-        r.stock = mPolicy.select(pkg, mode);
+        r.stock = mPolicy.select(pkg, mode, gpp, record && record->enabled);
         r.profile = r.stock.profile;
         r.placement = r.stock.threadPlacement;
         const TuningRecord* applied = nullptr;
@@ -704,18 +704,20 @@ class Service final : public BnGamePolicy {
         }
         return r;
     }
-    Resolved resolveStored(int userId, const std::string& pkg, int mode, bool allowTuned) {
+    Resolved resolveStored(int userId, const std::string& pkg, int mode, bool allowTuned, int gpp = 0) {
         std::optional<TuningRecord> record;
         {
             std::lock_guard store(mStoreMutex);
             record = mStore.find(userId, pkg, mode);
         }
-        return resolveWith(record, pkg, mode, allowTuned);
+        return resolveWith(record, pkg, mode, allowTuned, gpp);
     }
     // Applies the stock selection or the stored tuning to the session. mMutex held.
     void select(int userId, const std::string& pkg, int mode) {
         mScene.cancel();   // Scene rows point into the mode that is about to be replaced.
-        Resolved r = resolveStored(userId, pkg, mode, true);
+        const auto feature = mGpp.find({userId, pkg});
+        const int gpp = feature == mGpp.end() ? 0 : feature->second;
+        Resolved r = resolveStored(userId, pkg, mode, true, gpp);
         if (!r.error.empty() && r.error != "disabled") LOG(WARNING) << "Ignoring tuning " << pkg << ": " << r.error;
         mTunedMode.reset();
         mTunedMode = std::move(r.tuned);
@@ -726,7 +728,9 @@ class Service final : public BnGamePolicy {
         mView = std::move(r.view);
         mBand = -1;   // A band index belongs to the mode that produced it.
         mLoggedMode = nullptr;
-        LOG(INFO) << "Game tuning profile=" << mSelection.profile << " tuned=" << bool(mTunedMode);
+        LOG(INFO) << "Game tuning profile=" << mSelection.profile << " tuned=" << bool(mTunedMode)
+                  << " row=" << (mTunedMode ? "user" : r.stock.row) << " gpp=" << gpp
+                  << " case=" << mSelection.mode->thermalCase;
     }
     // A stored tuning changed; apply it when it belongs to the running session.
     void reapply(int userId, const std::string& pkg, int mode) {
