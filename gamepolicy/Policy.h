@@ -14,6 +14,7 @@ namespace tinyxml2 { class XMLDocument; }
 namespace gamepolicy {
 bool validDropWindow(int lower, int upper);
 bool allowedCase(int code);
+constexpr int kGppSr = 32, kGppFi = 64, kGppMask = kGppSr | kGppFi;
 using Opps = std::array<std::vector<int>, 3>; // Gold/Prime kHz, GPU Hz (descending).
 struct Bounds { int floor = -1; int ceiling = -1; };
 // bounds are request-encoded (CPU MHz, GPU table index); units hold the same row as kHz/Hz, -1 = none.

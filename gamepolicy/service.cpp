@@ -1285,6 +1285,7 @@ class Service final : public BnGamePolicy {
     bool mSensorFailed = false;
 
     // Tuning state (mMutex).
+    std::map<std::pair<int, std::string>, int> mGpp;
     std::optional<Mode> mTunedMode;    // Backs mSelection.mode while a tuning is applied.
     int mProfileGeneration = 0;
     int mProfileMode = 0;              // Retained with mView across a pause/resume.
@@ -1491,6 +1492,24 @@ class TuningBinder final : public gt::BnGameTuning {
             mCore->mProbeSince.erase(key);
         }
         mCore->reapply(userId, packageName, mode);
+        return ndk::ScopedAStatus::ok();
+    }
+    ndk::ScopedAStatus setGppState(int32_t userId, const std::string& packageName, int32_t flags) override {
+        if (!callerFor(userId)) return denied();
+        if (!validPackage(packageName) || flags < 0 || (flags & ~kGppMask))
+            return invalid("Invalid package or GPP flags");
+        std::optional<int> mode;
+        {
+            std::lock_guard lock(mCore->mMutex);
+            const auto key = std::make_pair(userId, packageName);
+            const auto it = mCore->mGpp.find(key);
+            if ((it == mCore->mGpp.end() ? 0 : it->second) == flags) return ndk::ScopedAStatus::ok();
+            if (flags) mCore->mGpp[key] = flags;
+            else mCore->mGpp.erase(key);
+            if (mCore->mSession && mCore->mSession->userId == userId &&
+                mCore->mSession->packageName == packageName) mode = mCore->mSession->mode;
+        }
+        if (mode) mCore->reapply(userId, packageName, *mode);
         return ndk::ScopedAStatus::ok();
     }
     ndk::ScopedAStatus setRecordingArmed(int32_t userId, const std::string& packageName, bool armed) override {
