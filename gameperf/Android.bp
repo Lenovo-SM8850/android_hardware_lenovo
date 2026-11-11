@@ -16,10 +16,9 @@ cc_binary {
     vendor: true,
     compile_multilib: "64",
     srcs: ["service.cpp", "QspmClient.cpp"],
-    static_libs: ["liblenovo_gameperf"],
+    static_libs: ["liblenovo_gameperf", "vendor.lenovo.hardware.gametuning-V2-ndk"],
     shared_libs: [
         "io.github.miner7222.gameperf-V2-ndk",
-        "vendor.lenovo.hardware.gametuning-V2-ndk",
         "android.hardware.common-V2-ndk",
         "vendor.qti.qspmhal-V1-ndk",
         "libcutils", "libbinder_ndk", "libbase", "liblog", "libdl", "libtinyxml2",
@@ -32,6 +31,7 @@ cc_binary {
 
 cc_binary_host {
     name: "lenovo-gameperf-check",
+    required: ["lenovo-gpp-mode-check"],
     srcs: [
         "tests/PolicyTest.cpp",
         "tests/TuningTest.cpp",
@@ -44,4 +44,11 @@ cc_binary_host {
     shared_libs: ["libtinyxml2"],
     cflags: ["-Wall", "-Wextra", "-Werror", "-fexceptions"],
     cpp_std: "c++17",
+}
+
+java_binary_host {
+    name: "lenovo-gpp-mode-check",
+    srcs: [":gamespace_gpp_mode_rules", "tests/GppModeRulesTest.kt"],
+    main_class: "io.github.miner7222.gamespace.GppModeRulesTestKt",
+    static_libs: ["kotlin-stdlib"],
 }
