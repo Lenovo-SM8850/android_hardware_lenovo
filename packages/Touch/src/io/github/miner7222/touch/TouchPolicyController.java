@@ -39,10 +39,13 @@ final class TouchPolicyController {
     static final String KEY_MOVE = "touch_sensitivity_move";
     static final String KEY_EDGE = "touch_sensitivity_edge";
     static final String KEY_PEN_INPUT = "game_pen_input";
+    // Lowest move value of this panel, published for the settings screens.
+    private static final String KEY_MOVE_MIN = "touch_sensitivity_move_min";
     private static final String KEY_RESTORE_POLLING = "touch_sensitivity_high_polling_restore";
 
     private static final int DEFAULT_TAP = 11;
     private static final int DEFAULT_MOVE = 4;
+    private static final int MAX_MOVE = 6;
     private static final int DEFAULT_EDGE = 1;
     private static final long RETRY_MIN_MS = 1000;
     private static final long RETRY_MAX_MS = 30000;
@@ -53,6 +56,7 @@ final class TouchPolicyController {
     private final Handler mHandler;
     private final PenDeviceGate mPenGate;
     private final LineageHardwareManager mHardware;
+    private final int mMoveMin;
 
     private ITouchPolicy mHal;
     private IBinder mHalBinder;
@@ -165,9 +169,14 @@ final class TouchPolicyController {
         mHandler = handler;
         mPenGate = new PenDeviceGate(context, mHandler);
         mHardware = LineageHardwareManager.getInstance(context);
+        mMoveMin = clamp(context.getResources().getInteger(R.integer.config_moveSensitivityMin),
+                2, MAX_MOVE - 1);
     }
 
     void start() {
+        if (Settings.Global.getInt(mResolver, KEY_MOVE_MIN, 2) != mMoveMin) {
+            Settings.Global.putInt(mResolver, KEY_MOVE_MIN, mMoveMin);
+        }
         for (String key : new String[] {KEY_SESSION, KEY_HIGH_POLLING, KEY_TAP, KEY_MOVE,
                 KEY_EDGE, KEY_PEN_INPUT}) {
             mResolver.registerContentObserver(Settings.Secure.getUriFor(key), false, mObserver,
@@ -304,7 +313,8 @@ final class TouchPolicyController {
         final int tap = clamp(
                 Settings.Secure.getIntForUser(mResolver, KEY_TAP, DEFAULT_TAP, user), 1, 21);
         final int move = clamp(
-                Settings.Secure.getIntForUser(mResolver, KEY_MOVE, DEFAULT_MOVE, user), 2, 6);
+                Settings.Secure.getIntForUser(mResolver, KEY_MOVE, DEFAULT_MOVE, user),
+                mMoveMin, MAX_MOVE);
         final int edge = clamp(
                 Settings.Secure.getIntForUser(mResolver, KEY_EDGE, DEFAULT_EDGE, user), 0, 3);
         final boolean penInput =
