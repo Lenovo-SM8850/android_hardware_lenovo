@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <string name="app_name">视频插帧</string>
+    <string name="settings_summary">让支持的视频画面更流畅</string>
+    <string name="enabled">使用视频插帧</string>
+    <string name="limits">更改设置后需重新播放。不支持版权保护内容、HDR 及部分电视直播流。</string>
+    <string name="user_limit">仅限管理员使用</string>
+    <string name="tile_admin_only">仅限管理员</string>
+    <string name="shared_uid">共享同一 UID 的应用将共用此设置。</string>
+    <string name="search_apps">搜索应用</string>
+    <string name="no_apps">未找到匹配的应用</string>
+</resources>

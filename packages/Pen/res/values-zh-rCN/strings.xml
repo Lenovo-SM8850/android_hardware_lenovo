@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="app_name">Lenovo 触控笔</string>
+    <string name="pen_notification_channel">触控笔状态</string>
+    <string name="pen_detected">检测到 Lenovo 触控笔</string>
+    <string name="pen_detected_named">检测到 %1$s</string>
+    <string name="pen_pair_action">配对</string>
+    <string name="pen_action_settings">更多触控笔设置</string>
+    <string name="pen_writing">书写</string>
+    <string name="pen_buttons">触控笔按钮</string>
+    <string name="pen_refresh_rate_limit">使用触控笔时限制刷新率</string>
+    <string name="pen_refresh_rate_limit_summary">使用触控笔时降低最高刷新率，让输入更稳定</string>
+    <string name="pen_eraser">触控笔橡皮擦</string>
+    <string name="pen_eraser_summary">使用笔尾的橡皮擦或连按两次触控笔按钮即可擦除笔迹</string>
+    <string name="pen_double_press">连按两次触控笔按钮擦除笔迹</string>
+    <string name="pen_writing_haptics">书写振动</string>
+    <string name="pen_writing_haptics_summary">在支持的应用中书写时提供振动反馈</string>
+    <string name="pen_haptic_level">振动强度</string>
+    <string name="pen_haptic_level_1">最弱</string>
+    <string name="pen_haptic_level_2">弱</string>
+    <string name="pen_haptic_level_3">中</string>
+    <string name="pen_haptic_level_4">强</string>
+    <string name="pen_haptic_level_5">最强</string>
+    <string name="pen_side_button_press">按下侧边按钮</string>
+    <string name="pen_tail_double_press">连按两次笔帽按钮</string>
+    <string name="pen_tail_none">不打开应用</string>
+    <string name="pen_tail_unavailable">应用不可用</string>
+</resources>

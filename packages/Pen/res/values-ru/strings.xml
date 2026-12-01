@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="app_name">Стилус Lenovo</string>
+    <string name="pen_notification_channel">Состояние стилуса</string>
+    <string name="pen_detected">Обнаружен стилус Lenovo</string>
+    <string name="pen_detected_named">Обнаружен %1$s</string>
+    <string name="pen_pair_action">Подключить</string>
+    <string name="pen_action_settings">Дополнительные настройки стилуса</string>
+    <string name="pen_writing">Письмо</string>
+    <string name="pen_buttons">Кнопки стилуса</string>
+    <string name="pen_refresh_rate_limit">Ограничивать частоту обновления при использовании стилуса</string>
+    <string name="pen_refresh_rate_limit_summary">Снижает максимальную частоту обновления во время работы со стилусом для более стабильного ввода.</string>
+    <string name="pen_eraser">Ластик стилуса</string>
+    <string name="pen_eraser_summary">Чтобы стереть написанное, используйте ластик на конце стилуса или дважды нажмите кнопку стилуса.</string>
+    <string name="pen_double_press">Стирание двойным нажатием кнопки стилуса</string>
+    <string name="pen_writing_haptics">Вибрация при письме</string>
+    <string name="pen_writing_haptics_summary">Виброотклик во время письма в поддерживаемых приложениях.</string>
+    <string name="pen_haptic_level">Сила вибрации</string>
+    <string name="pen_haptic_level_1">Минимальная</string>
+    <string name="pen_haptic_level_2">Слабая</string>
+    <string name="pen_haptic_level_3">Средний</string>
+    <string name="pen_haptic_level_4">Сильная</string>
+    <string name="pen_haptic_level_5">Максимальная</string>
+    <string name="pen_side_button_press">Нажатие боковой кнопки стилуса</string>
+    <string name="pen_tail_double_press">Двойное нажатие кнопки на конце стилуса</string>
+    <string name="pen_tail_none">Не открывать приложение</string>
+    <string name="pen_tail_unavailable">Приложение недоступно</string>
+</resources>

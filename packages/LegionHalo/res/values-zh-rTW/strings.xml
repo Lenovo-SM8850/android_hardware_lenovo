@@ -1,0 +1,32 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
+<resources>
+    <string name="app_name">Legion Halo</string>
+    <string name="settings_summary">設定背蓋燈光的顏色與效果</string>
+    <string name="enabled">使用 Legion Halo</string>
+    <string name="availability">螢幕開啟且關閉省電模式時運作。</string>
+    <string name="effect">效果</string>
+    <string name="static_colour">單色</string>
+    <string name="breathing">呼吸</string>
+    <string name="rainbow">彩虹旋轉</string>
+    <string name="colour_cycle">顏色循環</string>
+    <string name="colours">顏色</string>
+    <string name="invalid_colours">請輸入 6 位數 RGB 十六進位色碼。</string>
+    <string name="speed">速度</string>
+    <string name="slow">慢</string>
+    <string name="normal">一般</string>
+    <string name="fast">快</string>
+    <string name="brightness">亮度</string>
+    <string name="react_enabled">隨音樂與遊戲連動</string>
+    <string name="react_music">音樂</string>
+    <string name="react_games">遊戲</string>
+    <string name="react_rhythm">跟隨音訊節奏</string>
+    <string name="paused">已暫停</string>
+    <string name="service_unavailable">無法使用</string>
+    <string name="colour_number">顏色 %1$d</string>
+    <string name="move_up">上移</string>
+    <string name="move_down">下移</string>
+    <string name="hue">色相</string>
+    <string name="colour_code">色碼</string>
+    <string name="saturation_value">飽和度 %1$d%%，明度 %2$d%%</string>
+</resources>

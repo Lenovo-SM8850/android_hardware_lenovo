@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="app_name">Lenovo 觸控筆</string>
+    <string name="pen_notification_channel">觸控筆狀態</string>
+    <string name="pen_detected">偵測到 Lenovo 觸控筆</string>
+    <string name="pen_detected_named">偵測到 %1$s</string>
+    <string name="pen_pair_action">配對</string>
+    <string name="pen_action_settings">其他觸控筆設定</string>
+    <string name="pen_writing">書寫</string>
+    <string name="pen_buttons">觸控筆按鈕</string>
+    <string name="pen_refresh_rate_limit">使用觸控筆時限制更新率</string>
+    <string name="pen_refresh_rate_limit_summary">使用觸控筆時降低最高更新率，讓輸入更穩定</string>
+    <string name="pen_eraser">觸控筆橡皮擦</string>
+    <string name="pen_eraser_summary">使用筆尾的橡皮擦或連按兩下觸控筆按鈕，即可擦除筆跡</string>
+    <string name="pen_double_press">連按兩下觸控筆按鈕擦除筆跡</string>
+    <string name="pen_writing_haptics">書寫震動</string>
+    <string name="pen_writing_haptics_summary">在支援的應用程式中書寫時震動</string>
+    <string name="pen_haptic_level">震動強度</string>
+    <string name="pen_haptic_level_1">最弱</string>
+    <string name="pen_haptic_level_2">弱</string>
+    <string name="pen_haptic_level_3">中</string>
+    <string name="pen_haptic_level_4">強</string>
+    <string name="pen_haptic_level_5">最強</string>
+    <string name="pen_side_button_press">按下側邊按鈕</string>
+    <string name="pen_tail_double_press">連按兩下末端按鈕</string>
+    <string name="pen_tail_none">不開啟應用程式</string>
+    <string name="pen_tail_unavailable">無法使用這個應用程式</string>
+</resources>
