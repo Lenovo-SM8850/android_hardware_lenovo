@@ -7,4 +7,6 @@
     <bool name="config_supportsEdgeGrid">false</bool>
     <!-- Input device names of the panel pen, turned off while a game blocks pen input. -->
     <string-array name="config_panelPenDevices" translatable="false" />
+    <!-- Lowest move sensitivity value the panel tells apart, up to 6. -->
+    <integer name="config_moveSensitivityMin">2</integer>
 </resources>
