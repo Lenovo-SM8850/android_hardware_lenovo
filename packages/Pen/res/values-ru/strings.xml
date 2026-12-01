@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="app_name">Стилус Lenovo</string>
+    <string name="pen_notification_channel">Состояние стилуса</string>
+    <string name="pen_detected">Обнаружен стилус Lenovo</string>
+    <string name="pen_detected_named">Обнаружен %1$s</string>
+    <string name="pen_pair_action">Подключить</string>
+    <string name="pen_pairing">Подключение…</string>
+    <string name="pen_paired">Подключено</string>
+    <string name="pen_pair_failed">Не удалось подключить стилус. Поднесите его к экрану и повторите попытку.</string>
+    <string name="pen_bluetooth_off">Включите Bluetooth, чтобы подключить стилус.</string>
+    <string name="pen_battery_low_title">Низкий заряд стилуса</string>
+    <string name="pen_battery_low">Осталось %1$d%% заряда. Поставьте стилус на зарядку.</string>
+    <string name="pen_battery_critical">Осталось %1$d%% заряда. Срочно зарядите стилус.</string>
+    <string name="pen_writing_haptics">Вибрация при письме</string>
+    <string name="pen_writing_haptics_summary">Виброотклик во время письма в поддерживаемых приложениях.</string>
+    <string name="pen_haptic_level">Сила вибрации</string>
+    <string name="pen_haptic_level_1">Минимальная</string>
+    <string name="pen_haptic_level_2">Слабая</string>
+    <string name="pen_haptic_level_3">Средний</string>
+    <string name="pen_haptic_level_4">Сильная</string>
+    <string name="pen_haptic_level_5">Максимальная</string>
+</resources>
