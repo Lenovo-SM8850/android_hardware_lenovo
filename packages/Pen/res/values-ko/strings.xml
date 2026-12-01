@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="app_name">Lenovo 펜</string>
+    <string name="pen_notification_channel">펜 상태</string>
+    <string name="pen_detected">Lenovo 펜 감지됨</string>
+    <string name="pen_detected_named">%1$s 감지됨</string>
+    <string name="pen_pair_action">페어링</string>
+    <string name="pen_action_settings">펜 추가 설정</string>
+    <string name="pen_writing">필기</string>
+    <string name="pen_buttons">펜 버튼</string>
+    <string name="pen_refresh_rate_limit">펜 사용 중 주사율 제한</string>
+    <string name="pen_refresh_rate_limit_summary">펜을 사용하는 동안 최대 주사율을 낮춰 입력 안정성을 높입니다.</string>
+    <string name="pen_eraser">펜 지우개</string>
+    <string name="pen_eraser_summary">펜 뒤쪽의 지우개를 사용하거나 펜 버튼을 두 번 눌러 지울 수 있습니다.</string>
+    <string name="pen_double_press">펜 버튼을 두 번 눌러 지우기</string>
+    <string name="pen_writing_haptics">필기 진동</string>
+    <string name="pen_writing_haptics_summary">지원되는 앱에서 필기할 때 진동합니다.</string>
+    <string name="pen_haptic_level">진동 세기</string>
+    <string name="pen_haptic_level_1">가장 약함</string>
+    <string name="pen_haptic_level_2">약함</string>
+    <string name="pen_haptic_level_3">보통</string>
+    <string name="pen_haptic_level_4">강함</string>
+    <string name="pen_haptic_level_5">가장 강함</string>
+    <string name="pen_side_button_press">측면 버튼 누르기</string>
+    <string name="pen_tail_double_press">뒤쪽 버튼 두 번 누르기</string>
+    <string name="pen_tail_none">앱 없음</string>
+    <string name="pen_tail_unavailable">앱을 사용할 수 없음</string>
+</resources>

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="app_name">Lenovo ペン</string>
+    <string name="pen_notification_channel">ペンの状態</string>
+    <string name="pen_detected">Lenovo ペンを検出しました</string>
+    <string name="pen_detected_named">%1$s を検出しました</string>
+    <string name="pen_pair_action">ペア設定する</string>
+    <string name="pen_action_settings">タッチペンの追加設定</string>
+    <string name="pen_writing">筆記</string>
+    <string name="pen_buttons">ペンのボタン</string>
+    <string name="pen_refresh_rate_limit">タッチペンの使用中にリフレッシュ レートを制限</string>
+    <string name="pen_refresh_rate_limit_summary">タッチペンの使用中は最大リフレッシュ レートを下げて、入力をより安定させます。</string>
+    <string name="pen_eraser">タッチペンの消しゴム</string>
+    <string name="pen_eraser_summary">ペンの後端にある消しゴムを使うか、ペンのボタンを 2 回押すと消せます。</string>
+    <string name="pen_double_press">ペンのボタンを 2 回押して消す</string>
+    <string name="pen_writing_haptics">筆記時のバイブレーション</string>
+    <string name="pen_writing_haptics_summary">対応アプリで筆記するときに振動します。</string>
+    <string name="pen_haptic_level">バイブレーションの強さ</string>
+    <string name="pen_haptic_level_1">最弱</string>
+    <string name="pen_haptic_level_2">弱</string>
+    <string name="pen_haptic_level_3">中</string>
+    <string name="pen_haptic_level_4">強</string>
+    <string name="pen_haptic_level_5">最強</string>
+    <string name="pen_side_button_press">サイドボタンを押す</string>
+    <string name="pen_tail_double_press">テールボタンを 2 回押す</string>
+    <string name="pen_tail_none">アプリなし</string>
+    <string name="pen_tail_unavailable">アプリを利用できません。</string>
+</resources>
