@@ -8,6 +8,7 @@
             <item type="string" name="config_edgeGridValue" />
             <item type="bool" name="config_supportsEdgeGrid" />
             <item type="array" name="config_panelPenDevices" />
+            <item type="integer" name="config_moveSensitivityMin" />
         </policy>
     </overlayable>
 </resources>
