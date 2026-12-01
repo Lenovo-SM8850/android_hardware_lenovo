@@ -1,0 +1,44 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
+<resources>
+    <string name="app_name">Legion Halo</string>
+    <string name="settings_summary">背面ライトの色と効果を設定します。</string>
+    <string name="ring_enabled">Legion Halo を使用</string>
+    <string name="screen_on_category">画面がオンのとき</string>
+    <string name="light_effect">ライト効果</string>
+    <string name="media_and_games">メディアとゲーム</string>
+    <string name="react_none">なし</string>
+    <string name="effect_brightness">効果の明るさ</string>
+    <string name="status_category">状態</string>
+    <string name="notification_light">通知ランプ</string>
+    <string name="notification_light_screen_off">画面がオフのとき</string>
+    <string name="notification_light_screen_on">画面のオン・オフを問わず</string>
+    <string name="battery_light">バッテリー ライト</string>
+    <string name="battery_light_summary">効果や通知が表示されていないとき</string>
+    <string name="availability">バッテリー セーバーがオンのときは効果が一時停止します。通知ランプとバッテリー ライトは引き続き動作します。</string>
+    <string name="effect">効果</string>
+    <string name="static_colour">単色</string>
+    <string name="breathing">明滅</string>
+    <string name="rainbow">レインボー回転</string>
+    <string name="colour_cycle">カラーサイクル</string>
+    <string name="colours">色</string>
+    <string name="invalid_colours">6 桁の 16 進数 RGB コードを入力してください。</string>
+    <string name="speed">速度</string>
+    <string name="speed_unavailable">「明滅」と「カラーサイクル」で使用できます。</string>
+    <string name="slow">遅い</string>
+    <string name="normal">標準</string>
+    <string name="fast">速い</string>
+    <string name="brightness">明るさ</string>
+    <string name="react_music">メディア</string>
+    <string name="react_games">ゲーム</string>
+    <string name="react_rhythm">音のリズムに合わせる</string>
+    <string name="react_rhythm_unavailable">使用するには「メディア」か「ゲーム」をオンにしてください。</string>
+    <string name="paused">一時停止中</string>
+    <string name="service_unavailable">利用できません</string>
+    <string name="colour_number">色 %1$d</string>
+    <string name="move_up">上に移動</string>
+    <string name="move_down">下に移動</string>
+    <string name="hue">色相</string>
+    <string name="colour_code">カラーコード</string>
+    <string name="saturation_value">彩度 %1$d%%、明度 %2$d%%</string>
+</resources>

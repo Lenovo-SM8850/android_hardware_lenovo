@@ -1,0 +1,44 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
+<resources>
+    <string name="app_name">Legion Halo</string>
+    <string name="settings_summary">후면 조명의 색상과 효과를 설정합니다.</string>
+    <string name="ring_enabled">Legion Halo 사용</string>
+    <string name="screen_on_category">화면이 켜져 있을 때</string>
+    <string name="light_effect">조명 효과</string>
+    <string name="media_and_games">미디어 및 게임</string>
+    <string name="react_none">없음</string>
+    <string name="effect_brightness">효과 밝기</string>
+    <string name="status_category">상태</string>
+    <string name="notification_light">알림 표시등</string>
+    <string name="notification_light_screen_off">화면이 꺼져 있을 때</string>
+    <string name="notification_light_screen_on">화면이 켜져 있거나 꺼져 있을 때</string>
+    <string name="battery_light">배터리 표시등</string>
+    <string name="battery_light_summary">효과나 알림이 표시되지 않을 때</string>
+    <string name="availability">배터리 절약 모드에서는 효과가 일시중지됩니다. 알림 및 배터리 표시등은 계속 작동합니다.</string>
+    <string name="effect">효과</string>
+    <string name="static_colour">단색</string>
+    <string name="breathing">숨쉬기</string>
+    <string name="rainbow">무지개 회전</string>
+    <string name="colour_cycle">색상 순환</string>
+    <string name="colours">색상</string>
+    <string name="invalid_colours">6자리 RGB 16진수 코드를 입력하세요.</string>
+    <string name="speed">속도</string>
+    <string name="speed_unavailable">숨쉬기·색상 순환 효과에서 작동합니다.</string>
+    <string name="slow">느림</string>
+    <string name="normal">보통</string>
+    <string name="fast">빠름</string>
+    <string name="brightness">밝기</string>
+    <string name="react_music">미디어</string>
+    <string name="react_games">게임</string>
+    <string name="react_rhythm">오디오 리듬에 맞추기</string>
+    <string name="react_rhythm_unavailable">사용하려면 미디어 또는 게임을 켜세요.</string>
+    <string name="paused">일시중지됨</string>
+    <string name="service_unavailable">사용할 수 없음</string>
+    <string name="colour_number">색상 %1$d</string>
+    <string name="move_up">위로 이동</string>
+    <string name="move_down">아래로 이동</string>
+    <string name="hue">색조</string>
+    <string name="colour_code">색상 코드</string>
+    <string name="saturation_value">채도 %1$d%%, 명도 %2$d%%</string>
+</resources>

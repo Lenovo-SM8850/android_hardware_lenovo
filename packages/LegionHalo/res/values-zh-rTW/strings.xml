@@ -1,0 +1,44 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
+<resources>
+    <string name="app_name">Legion Halo</string>
+    <string name="settings_summary">設定背蓋燈光的顏色與效果</string>
+    <string name="ring_enabled">使用 Legion Halo</string>
+    <string name="screen_on_category">螢幕開啟時</string>
+    <string name="light_effect">燈光效果</string>
+    <string name="media_and_games">媒體與遊戲</string>
+    <string name="react_none">無</string>
+    <string name="effect_brightness">效果亮度</string>
+    <string name="status_category">狀態</string>
+    <string name="notification_light">通知指示燈</string>
+    <string name="notification_light_screen_off">螢幕關閉時</string>
+    <string name="notification_light_screen_on">螢幕開啟或關閉時</string>
+    <string name="battery_light">電池指示燈</string>
+    <string name="battery_light_summary">未顯示效果或通知時</string>
+    <string name="availability">開啟省電模式時，效果會暫停。通知指示燈和電池指示燈仍會繼續運作。</string>
+    <string name="effect">效果</string>
+    <string name="static_colour">單色</string>
+    <string name="breathing">呼吸</string>
+    <string name="rainbow">彩虹旋轉</string>
+    <string name="colour_cycle">顏色循環</string>
+    <string name="colours">顏色</string>
+    <string name="invalid_colours">請輸入 6 位數 RGB 十六進位色碼。</string>
+    <string name="speed">速度</string>
+    <string name="speed_unavailable">適用於「呼吸」和「顏色循環」效果</string>
+    <string name="slow">慢</string>
+    <string name="normal">一般</string>
+    <string name="fast">快</string>
+    <string name="brightness">亮度</string>
+    <string name="react_music">媒體</string>
+    <string name="react_games">遊戲</string>
+    <string name="react_rhythm">跟隨音訊節奏</string>
+    <string name="react_rhythm_unavailable">開啟「媒體」或「遊戲」後才能使用</string>
+    <string name="paused">已暫停</string>
+    <string name="service_unavailable">無法使用</string>
+    <string name="colour_number">顏色 %1$d</string>
+    <string name="move_up">上移</string>
+    <string name="move_down">下移</string>
+    <string name="hue">色相</string>
+    <string name="colour_code">色碼</string>
+    <string name="saturation_value">飽和度 %1$d%%，明度 %2$d%%</string>
+</resources>

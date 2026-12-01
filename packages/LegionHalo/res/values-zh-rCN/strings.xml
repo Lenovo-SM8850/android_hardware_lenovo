@@ -1,0 +1,44 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
+<resources>
+    <string name="app_name">Legion Halo</string>
+    <string name="settings_summary">设置背部灯光颜色与效果</string>
+    <string name="ring_enabled">使用 Legion Halo</string>
+    <string name="screen_on_category">亮屏时</string>
+    <string name="light_effect">灯光效果</string>
+    <string name="media_and_games">媒体和游戏</string>
+    <string name="react_none">无</string>
+    <string name="effect_brightness">效果亮度</string>
+    <string name="status_category">状态</string>
+    <string name="notification_light">通知指示灯</string>
+    <string name="notification_light_screen_off">息屏时</string>
+    <string name="notification_light_screen_on">亮屏或息屏时</string>
+    <string name="battery_light">电量指示灯</string>
+    <string name="battery_light_summary">未显示效果或通知时</string>
+    <string name="availability">省电模式下效果会暂停。通知指示灯和电量指示灯仍正常工作。</string>
+    <string name="effect">效果</string>
+    <string name="static_colour">单色</string>
+    <string name="breathing">呼吸</string>
+    <string name="rainbow">彩虹旋转</string>
+    <string name="colour_cycle">颜色循环</string>
+    <string name="colours">颜色</string>
+    <string name="invalid_colours">请输入 6 位十六进制 RGB 颜色代码。</string>
+    <string name="speed">速度</string>
+    <string name="speed_unavailable">适用于“呼吸”和“颜色循环”效果</string>
+    <string name="slow">慢</string>
+    <string name="normal">适中</string>
+    <string name="fast">快</string>
+    <string name="brightness">亮度</string>
+    <string name="react_music">媒体</string>
+    <string name="react_games">游戏</string>
+    <string name="react_rhythm">跟随音频节奏</string>
+    <string name="react_rhythm_unavailable">开启“媒体”或“游戏”后才能使用</string>
+    <string name="paused">已暂停</string>
+    <string name="service_unavailable">不可用</string>
+    <string name="colour_number">颜色 %1$d</string>
+    <string name="move_up">上移</string>
+    <string name="move_down">下移</string>
+    <string name="hue">色相</string>
+    <string name="colour_code">颜色代码</string>
+    <string name="saturation_value">饱和度 %1$d%%，明度 %2$d%%</string>
+</resources>
