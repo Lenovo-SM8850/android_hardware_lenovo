@@ -40,7 +40,7 @@ object MotionController {
     const val ENABLED = "enabled"
     private const val SELECTED = "selected_packages"
     private const val PUBLISHED = "published_uids"
-    private const val PREFIX = "sys.lenovo.memc."
+    private const val PREFIX = "sys.lenovo.video_motion.uid."
     private const val TAG = "VideoMotion"
     private lateinit var context: Context
     lateinit var preferences: SharedPreferences
