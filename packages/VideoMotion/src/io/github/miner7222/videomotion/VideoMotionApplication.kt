@@ -40,7 +40,9 @@ object MotionController {
     const val ENABLED = "enabled"
     private const val SELECTED = "selected_packages"
     private const val PUBLISHED = "published_uids"
-    private const val PREFIX = "sys.lenovo.memc."
+    private const val PREFIX = "sys.lenovo.video_motion.uid."
+    private const val LEGACY_PREFIX = "sys.lenovo.memc."
+    private const val LEGACY_CLEARED = "legacy_uid_properties_cleared"
     private const val TAG = "VideoMotion"
     private lateinit var context: Context
     lateinit var preferences: SharedPreferences
@@ -122,8 +124,19 @@ object MotionController {
             preferences.edit().putStringSet(SELECTED, packages).commit()
         }
         val previous = preferences.getStringSet(PUBLISHED, emptySet())!!.toSet()
+        val journal = preferences.edit().putStringSet(PUBLISHED, previous + desired)
+        if (!preferences.getBoolean(LEGACY_CLEARED, false)) {
+            // Clear the old bits before the journal starts tracking the new prefix.
+            for (uid in previous) {
+                val key = LEGACY_PREFIX + uid
+                if (SystemProperties.getBoolean(key, false)) {
+                    SystemProperties.set(key, "0")
+                }
+            }
+            journal.putBoolean(LEGACY_CLEARED, true)
+        }
         // Journal before setting properties so a killed process can clear stale bits.
-        if (!preferences.edit().putStringSet(PUBLISHED, previous + desired).commit()) {
+        if (!journal.commit()) {
             Log.e(TAG, "Cannot persist the published UID journal")
             return
         }
