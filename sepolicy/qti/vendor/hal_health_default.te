@@ -1,1 +1,4 @@
 set_prop(hal_health_default, vendor_lgsi_battery_prop)
+
+allow hal_lineage_health_default vendor_sysfs_lenovo_charging_control:file { getattr open read write };
+allow hal_health_default vendor_sysfs_lenovo_battery_control:file { getattr open read };
