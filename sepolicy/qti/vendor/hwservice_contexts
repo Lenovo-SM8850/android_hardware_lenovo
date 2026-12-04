@@ -1,3 +1,2 @@
-vendor.lenovo.hardware.touchscreen::ITouchscreen              u:object_r:hal_lenovotouchscreen_hwservice:s0
 vendor.lenovo.hardware.ufs::IUfs u:object_r:hal_lenovoufs_hwservice:s0
 vendor.lenovo.hardware.led::ILed              u:object_r:hal_lenovoled_hwservice:s0
