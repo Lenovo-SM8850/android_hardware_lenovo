@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: Apache-2.0
+
+cc_defaults {
+    name: "dsprpcd_defaults",
+    vendor: true,
+    compile_multilib: "64",
+    local_include_dirs: ["inc"],
+    srcs: ["src/dsprpcd.c"],
+    shared_libs: ["liblog"],
+    cflags: ["-Wall", "-Wextra", "-Werror", "-Wno-unused-label"],
+    sanitize: {
+        integer_overflow: true,
+    },
+}
+
+cc_binary {
+    name: "adsprpcd",
+    defaults: ["dsprpcd_defaults"],
+    shared_libs: ["//vendor/lenovo/sm8850-common:libadsprpc"],
+    cflags: ["-DUSE_ADSP", "-DDEFAULT_DOMAIN_ID=0"],
+    init_rc: ["vendor.qti.adsprpc-guestos-service.rc"],
+}
+
+cc_binary {
+    name: "cdsprpcd",
+    defaults: ["dsprpcd_defaults"],
+    shared_libs: ["//vendor/lenovo/sm8850-common:libcdsprpc"],
+    cflags: ["-DUSE_CDSP", "-DDEFAULT_DOMAIN_ID=3"],
+    init_rc: ["vendor.qti.cdsprpc-service.rc"],
+}
+
+// The sensors process domain is served by the ADSP daemon under its own name.
+cc_binary {
+    name: "sscrpcd",
+    defaults: ["dsprpcd_defaults"],
+    shared_libs: ["//vendor/lenovo/sm8850-common:libadsprpc"],
+    cflags: ["-DUSE_ADSP", "-DDEFAULT_DOMAIN_ID=0"],
+    init_rc: ["vendor.sensors.sscrpcd.rc"],
+}
