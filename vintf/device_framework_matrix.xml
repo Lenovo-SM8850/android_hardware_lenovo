@@ -25,14 +25,6 @@
         </interface>
     </hal>
     <hal format="aidl" optional="true">
-        <name>vendor.lenovo.hardware.battery</name>
-        <version>1-5</version>
-        <interface>
-            <name>IBattery</name>
-            <instance>default</instance>
-        </interface>
-    </hal>
-    <hal format="aidl" optional="true">
         <name>vendor.lenovo.hardware.display</name>
         <version>1</version>
         <interface>
