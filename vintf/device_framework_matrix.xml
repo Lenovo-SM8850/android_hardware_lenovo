@@ -41,14 +41,6 @@
         </interface>
     </hal>
     <hal format="aidl" optional="true">
-        <name>vendor.lenovo.hardware.touchscreen</name>
-        <version>1-5</version>
-        <interface>
-            <name>ITouchscreen</name>
-            <instance>default</instance>
-        </interface>
-    </hal>
-    <hal format="aidl" optional="true">
         <name>vendor.lenovo.hardware.ufs</name>
         <version>1</version>
         <interface>

@@ -1,7 +1,7 @@
 # Shared Lenovo touchscreen procfs type
 type proc_tp, fs_type, proc_type;
 
-# NVT nodes split by owner; proc_tp remains for the stock pen/game HAL.
+# Novatek touchscreen
 type vendor_proc_nvt_gesture, fs_type, proc_type;
 type vendor_proc_nvt_polling, fs_type, proc_type;
 type vendor_proc_nvt_rotation, fs_type, proc_type;
