@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: Apache-2.0
+
+cc_defaults {
+    name: "dsprpcd_defaults",
+    vendor: true,
+    compile_multilib: "64",
+    srcs: ["dsprpcd.c"],
+    shared_libs: ["liblog"],
+    cflags: ["-Wall", "-Wextra", "-Werror"],
+    sanitize: {
+        cfi: true,
+        integer_overflow: true,
+    },
+}
+
+cc_binary {
+    name: "adsprpcd",
+    defaults: ["dsprpcd_defaults"],
+    cflags: ["-DUSE_ADSP"],
+    init_rc: ["vendor.qti.adsprpc-guestos-service.rc"],
+}
+
+cc_binary {
+    name: "cdsprpcd",
+    defaults: ["dsprpcd_defaults"],
+    cflags: ["-DUSE_CDSP"],
+    init_rc: ["vendor.qti.cdsprpc-service.rc"],
+}
