@@ -40,14 +40,6 @@
             <instance>default</instance>
         </interface>
     </hal>
-    <hal format="aidl" optional="true">
-        <name>vendor.lenovo.hardware.ufs</name>
-        <version>1</version>
-        <interface>
-            <name>IUfs</name>
-            <instance>default</instance>
-        </interface>
-    </hal>
     <hal format="aidl">
         <name>vendor.lenovo.hardware.vibrator_dual</name>
         <interface>
