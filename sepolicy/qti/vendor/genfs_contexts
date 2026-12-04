@@ -11,10 +11,6 @@ genfscon proc "/support_pen" u:object_r:proc_tp:s0
 # Goodix THP
 genfscon sysfs /devices/platform/gt9976n_thp.0/screen_state u:object_r:vendor_sysfs_thp_screen_state:s0
 
-# Stock display-service uses only these two DP sysfs files.
-genfscon sysfs /devices/platform/soc/9ad2000.qcom,dp_display/prefer_mode u:object_r:vendor_sysfs_lenovo_dp:s0
-genfscon sysfs /devices/platform/soc/9ad2000.qcom,dp_display/hpd_sim u:object_r:vendor_sysfs_lenovo_dp:s0
-
 # Battery supply control nodes
 genfscon sysfs /devices/platform/soc/soc:pmic-glink/soc:pmic-glink:battery-charger/power_supply/battery/charging_enabled u:object_r:vendor_sysfs_lenovo_charging_control:s0
 genfscon sysfs /devices/platform/soc/soc:pmic-glink/soc:pmic-glink:battery-charger/power_supply/battery/recharge_setting u:object_r:vendor_sysfs_lenovo_battery_control:s0
