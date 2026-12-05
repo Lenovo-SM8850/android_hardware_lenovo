@@ -10,24 +10,33 @@
 #include <string.h>
 #include <unistd.h>
 
-#if defined(USE_ADSP) && !defined(USE_CDSP)
+#if defined(USE_ADSP) && !defined(USE_CDSP) && !defined(USE_SSC)
 #define DSP_NAME "adsp"
 #define LISTENER_NAME "libadsp_default_listener.so"
 #define DOMAIN_TYPE 2
 #define LISTENER_RETRY_MS 25
-#elif defined(USE_CDSP) && !defined(USE_ADSP)
+#elif defined(USE_CDSP) && !defined(USE_ADSP) && !defined(USE_SSC)
 #define DSP_NAME "cdsp"
 #define LISTENER_NAME "libcdsp_default_listener.so"
 #define DOMAIN_TYPE 1
 #define LISTENER_RETRY_MS 100
+#elif defined(USE_SSC) && !defined(USE_ADSP) && !defined(USE_CDSP)
+#define LISTENER_NAME "libadsp_default_listener.so"
+#define DOMAIN_TYPE 2
+#define LISTENER_RETRY_MS 25
 #else
-#error "Define exactly one of USE_ADSP or USE_CDSP"
+#error "Define exactly one of USE_ADSP, USE_CDSP or USE_SSC"
 #endif
 
+#if defined(USE_SSC)
+#define LOG_INFO(...) __android_log_print(ANDROID_LOG_INFO, "sscrpcd", __VA_ARGS__)
+#define LOG_ERROR(...) __android_log_print(ANDROID_LOG_ERROR, "sscrpcd", __VA_ARGS__)
+#else
 extern const char *__progname;
 
 #define LOG_DEBUG(...) __android_log_print(ANDROID_LOG_DEBUG, __progname, __VA_ARGS__)
 #define LOG_ERROR(...) __android_log_print(ANDROID_LOG_ERROR, __progname, __VA_ARGS__)
+#endif
 
 enum {
     AEE_ENOMEMORY = 2,
@@ -66,6 +75,140 @@ _Static_assert(offsetof(struct system_req_payload, flags) == 0x18, "request flag
 typedef int (*remote_system_request_t)(struct system_req_payload *request);
 typedef int (*dsp_default_listener_start_t)(int argc, char *argv[]);
 
+#if defined(USE_SSC)
+enum {
+    DSPRPC_CONTROL_WAKELOCK = 3,
+    WAKELOCK_UNSUPPORTED = 0x6c,
+};
+
+// Wake-lock request 3 carries one 4-byte enable field.
+struct remote_rpc_control_wakelock {
+    uint32_t enable;
+};
+
+_Static_assert(sizeof(struct remote_rpc_control_wakelock) == 4, "wake-lock request size");
+_Static_assert(offsetof(struct remote_rpc_control_wakelock, enable) == 0, "wake-lock enable offset");
+
+typedef int (*remote_handle_control_t)(uint32_t request, void *data, uint32_t size);
+
+static int request_fastrpc_wakelock(void *listener) {
+    struct remote_rpc_control_wakelock request = {.enable = 1};
+    remote_handle_control_t control =
+            (remote_handle_control_t)dlsym(listener, "remote_handle_control");
+    if (control == NULL) {
+        LOG_ERROR("unable to find remote_handle_control, %s", dlerror());
+        return 1;
+    }
+
+    int status = control(DSPRPC_CONTROL_WAKELOCK, &request, sizeof(request));
+    if (status == WAKELOCK_UNSUPPORTED) {
+        LOG_ERROR("fastrpc wakelock request is not supported");
+        return 0;
+    }
+    if (status != 0) {
+        LOG_ERROR("failed to enable fastrpc wake-lock control, %x", (unsigned int)status);
+    }
+    return status;
+}
+
+static void probe_ssc_domains(void) {
+    void *listener = dlopen(LISTENER_NAME, RTLD_NOW);
+    if (listener == NULL) {
+        LOG_ERROR("fail to open %s due to %s", LISTENER_NAME, dlerror());
+        return;
+    }
+
+    remote_system_request_t request_domains =
+            (remote_system_request_t)dlsym(listener, "remote_system_request");
+    DIR *fastrpc_dir;
+    if (request_domains == NULL || (fastrpc_dir = opendir("/sys/kernel/fastrpc")) == NULL) {
+        LOG_ERROR("no remote_system_request symbol, error %s", dlerror());
+        if (dlclose(listener) != 0) {
+            LOG_ERROR("dlclose failed");
+        }
+        return;
+    }
+    closedir(fastrpc_dir);
+
+    const char *probe_error;
+    struct system_req_payload request = {0};
+    for (;;) {
+        if (request_domains(&request) == AEE_EUNSUPPORTED) {
+            LOG_ERROR("Failed to get domains num");
+            break;
+        }
+
+        const int32_t count = request.count;
+        if (count == 0) {
+            LOG_ERROR("No domains available to attach. Retry query after 25 ms...");
+            usleep(DOMAIN_RETRY_MS * 1000);
+            continue;
+        }
+
+        request.domains = calloc((size_t)count, sizeof(*request.domains));
+        if (request.domains == NULL) {
+            probe_error = "Failed to allocate memory for domains";
+            goto report_probe_failure;
+        }
+        request.cap = count;
+        request.flags |= DOMAIN_TYPE;
+        while (request_domains(&request) == 0) {
+            if (request.domains[0].type == DOMAIN_TYPE && request.domains[0].up != 0) {
+                free(request.domains);
+                goto close_probe;
+            }
+            memset(request.domains, 0, (size_t)count * sizeof(*request.domains));
+            LOG_ERROR("Domain type %d is not up, retry query after 25ms...", DOMAIN_TYPE);
+            usleep(DOMAIN_RETRY_MS * 1000);
+        }
+
+        LOG_ERROR("Failed to get domains info");
+        request.count = 0;
+        free(request.domains);
+    }
+
+close_probe:
+    if (dlclose(listener) == 0) {
+        return;
+    }
+    probe_error = "dlclose failed";
+report_probe_failure:
+    LOG_ERROR("%s", probe_error);
+}
+
+int main(int argc, char *argv[]) {
+    probe_ssc_domains();
+
+    // Keep HIDL loaded for all listener attempts.
+    if (dlopen("libhidlbase.so", RTLD_NOW) == NULL) {
+        LOG_ERROR("libhidlbase dlopen failed");
+        return 0;
+    }
+
+    LOG_INFO("sscrpcd daemon starting for %s", argv[1]);
+    for (;;) {
+        void *listener = dlopen(LISTENER_NAME, RTLD_NOW);
+        if (listener == NULL) {
+            LOG_ERROR("fail to open %s due to %s", LISTENER_NAME, dlerror());
+        } else {
+            dsp_default_listener_start_t listener_start =
+                    (dsp_default_listener_start_t)dlsym(listener, "adsp_default_listener_start");
+            if (listener_start != NULL) {
+                int status = request_fastrpc_wakelock(listener);
+                if (status != 0) {
+                    LOG_ERROR("request_fastrpc_wakelock failed with, %x", (unsigned int)status);
+                }
+                listener_start(argc, argv);
+                LOG_ERROR("listener_start exit");
+            }
+            if (dlclose(listener) != 0) {
+                LOG_ERROR("dlclose failed");
+            }
+        }
+        usleep(LISTENER_RETRY_MS * 1000);
+    }
+}
+#else
 int main(int argc, char *argv[]) {
     int status = 0;
     const char *load_error = "Failed to load";
@@ -191,3 +334,4 @@ out:
     LOG_ERROR(DSP_NAME " daemon exiting %x", (unsigned int)status);
     return status;
 }
+#endif

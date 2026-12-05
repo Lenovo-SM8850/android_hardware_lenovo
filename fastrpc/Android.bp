@@ -26,3 +26,10 @@ cc_binary {
     cflags: ["-DUSE_CDSP"],
     init_rc: ["vendor.qti.cdsprpc-service.rc"],
 }
+
+cc_binary {
+    name: "sscrpcd",
+    defaults: ["dsprpcd_defaults"],
+    cflags: ["-DUSE_SSC"],
+    init_rc: ["vendor.sensors.sscrpcd.rc"],
+}
