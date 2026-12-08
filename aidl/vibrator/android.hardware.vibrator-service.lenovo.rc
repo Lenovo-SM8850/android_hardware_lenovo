@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+
+service vendor.vibrator-default /vendor/bin/hw/android.hardware.vibrator-service.lenovo
+    class hal
+    user system
+    group system input
