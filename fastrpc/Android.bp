@@ -33,3 +33,38 @@ cc_binary {
     cflags: ["-DUSE_SSC"],
     init_rc: ["vendor.sensors.sscrpcd.rc"],
 }
+
+cc_defaults {
+    name: "fastrpc_listener_defaults",
+    vendor: true,
+    compile_multilib: "64",
+    local_include_dirs: ["inc"],
+    srcs: [
+        "src/adsp_default_listener.c",
+        "src/adsp_default_listener_stub.c",
+        "src/adsp_default_listener1_stub.c",
+    ],
+    shared_libs: ["liblog"],
+    stl: "libc++",
+    system_shared_libs: ["libc", "libm", "libdl"],
+    version_script: "src/adsp_def_symbols.lst",
+    cflags: ["-Wall", "-Wextra", "-Werror", "-DDEFAULT_DOMAIN_ID=0"],
+    ldflags: ["-Wl,--no-as-needed"],
+    sanitize: {
+        cfi: true,
+        integer_overflow: true,
+        misc_undefined: ["bounds"],
+    },
+}
+
+cc_library_shared {
+    name: "libadsp_default_listener",
+    defaults: ["fastrpc_listener_defaults"],
+    shared_libs: ["//vendor/lenovo/sm8850-common:libadsprpc"],
+}
+
+cc_library_shared {
+    name: "libcdsp_default_listener",
+    defaults: ["fastrpc_listener_defaults"],
+    shared_libs: ["//vendor/lenovo/sm8850-common:libcdsprpc"],
+}

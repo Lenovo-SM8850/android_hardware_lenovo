@@ -1,0 +1,12 @@
+/* Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+ * SPDX-License-Identifier: BSD-3-Clause-Clear 
+ */
+
+{
+   global:
+      adsp_default_listener_start;
+      adsp_default_listener1_open;
+      adsp_default_listener1_close;
+      adsp_default_listener1_register;
+   local: *;
+};
