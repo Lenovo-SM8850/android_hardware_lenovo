@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: Apache-2.0
+
+cc_binary {
+    name: "wfdvndservice",
+    vendor: true,
+    compile_multilib: "64",
+    srcs: ["wfdvndservice.cpp"],
+    shared_libs: [
+        "libutils",
+        "liblog",
+        "libbinder",
+        "//vendor/lenovo/sm8850-common:libwfdhdcpservice_proprietary",
+        "libavservices_minijail",
+    ],
+    cflags: ["-fsized-deallocation"],
+    sanitize: {
+        cfi: true,
+    },
+}
