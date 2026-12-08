@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: Apache-2.0
+
+cc_binary {
+    name: "vendor.qti.hardware.servicetrackeraidl-service",
+    relative_install_path: "hw",
+    vendor: true,
+    compile_multilib: "64",
+    srcs: ["service.cpp"],
+    cflags: [
+        "-fsized-deallocation",
+        // Keep fatal libc++ checks on the trap path.
+        "-D_LIBCPP_VERBOSE_ABORT(...)=__builtin_trap()",
+    ],
+    shared_libs: [
+        "liblog",
+        "libbase",
+        "libhardware",
+        "libutils",
+        "libbinder_ndk",
+        "vendor.qti.hardware.servicetrackeraidl-V1-ndk",
+        "//vendor/lenovo/sm8850-common:vendor.qti.hardware.servicetrackeraidl-impl",
+    ],
+    sanitize: {
+        cfi: true,
+        integer_overflow: true,
+    },
+}
