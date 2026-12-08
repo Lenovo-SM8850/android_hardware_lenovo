@@ -18,6 +18,11 @@ cc_library_shared {
     installable: false,
 
     srcs: ["PlatformConverter.cpp"],
+    // Earpiece, default and main microphone on the speaker paths.
+    cflags: select(soong_config_variable("lenovoaudio", "speaker_default_devices"), {
+        true: ["-DLENOVO_SPEAKER_DEFAULT_DEVICES"],
+        default: [],
+    }),
 
     export_include_dirs: ["include"],
 

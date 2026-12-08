@@ -78,8 +78,13 @@ DevicePairs getDevicePairs() {
     DevicePairs pairs = {
             {AudioDeviceDescription{AudioDeviceType::NONE}, PAL_DEVICE_NONE},
             {makeAudioDeviceDescription(AudioDeviceType::OUT_DEFAULT), PAL_DEVICE_OUT_SPEAKER},
+#ifdef LENOVO_SPEAKER_DEFAULT_DEVICES
+            {makeAudioDeviceDescription(AudioDeviceType::OUT_SPEAKER_EARPIECE),
+             PAL_DEVICE_OUT_SPEAKER},
+#else
             {makeAudioDeviceDescription(AudioDeviceType::OUT_SPEAKER_EARPIECE),
              PAL_DEVICE_OUT_HANDSET},
+#endif
             {makeAudioDeviceDescription(AudioDeviceType::OUT_SPEAKER), PAL_DEVICE_OUT_SPEAKER},
             {makeAudioDeviceDescription(AudioDeviceType::OUT_HEADPHONE,
                                         AudioDeviceDescription::CONNECTION_ANALOG),
@@ -99,8 +104,13 @@ DevicePairs getDevicePairs() {
             {makeAudioDeviceDescription(AudioDeviceType::OUT_BROADCAST,
                                         AudioDeviceDescription::CONNECTION_BT_LE),
              PAL_DEVICE_OUT_BLUETOOTH_BLE_BROADCAST},
+#ifdef LENOVO_SPEAKER_DEFAULT_DEVICES
+            {makeAudioDeviceDescription(AudioDeviceType::IN_DEFAULT), PAL_DEVICE_IN_SPEAKER_MIC},
+            {makeAudioDeviceDescription(AudioDeviceType::IN_MICROPHONE), PAL_DEVICE_IN_SPEAKER_MIC},
+#else
             {makeAudioDeviceDescription(AudioDeviceType::IN_DEFAULT), PAL_DEVICE_IN_HANDSET_MIC},
             {makeAudioDeviceDescription(AudioDeviceType::IN_MICROPHONE), PAL_DEVICE_IN_HANDSET_MIC},
+#endif
             {makeAudioDeviceDescription(AudioDeviceType::IN_MICROPHONE_BACK),
              PAL_DEVICE_IN_SPEAKER_MIC},
             {makeAudioDeviceDescription(AudioDeviceType::IN_TELEPHONY_RX),
