@@ -130,3 +130,18 @@ cc_library_shared {
         cfi: true,
     },
 }
+
+genrule {
+    name: "vendor.qti.hardware.alarm-V1-ndk-headers",
+    tools: ["aidl"],
+    srcs: ["alarm/vendor/qti/hardware/alarm/IAlarm.aidl"],
+    out: [
+        "include/aidl/vendor/qti/hardware/alarm/BnAlarm.h",
+        "include/aidl/vendor/qti/hardware/alarm/BpAlarm.h",
+        "include/aidl/vendor/qti/hardware/alarm/IAlarm.h",
+    ],
+    export_include_dirs: ["include"],
+    cmd: "f=$(in); $(location aidl) --lang=ndk --structured --version=1 " +
+        "--hash=98d3fdcc5eae476e36d9932240c2f3c4fc6fc22f --stability=vintf --min_sdk_version=29 " +
+        "-I$${f%/vendor/qti/hardware/alarm/*} -h $(genDir)/include -o $(genDir)/src $$f",
+}

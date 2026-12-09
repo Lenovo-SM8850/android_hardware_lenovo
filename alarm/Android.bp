@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: Apache-2.0
+
+cc_library_shared {
+    name: "vendor.qti.hardware.alarm-impl",
+    relative_install_path: "hw",
+    vendor: true,
+    compile_multilib: "64",
+    srcs: ["Alarm.cpp"],
+    generated_headers: ["vendor.qti.hardware.alarm-V1-ndk-headers"],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+    shared_libs: [
+        "libbinder_ndk",
+        "liblog",
+        "//vendor/lenovo/sm8850-common:vendor.qti.hardware.alarm-V1-ndk",
+    ],
+    sanitize: {
+        cfi: true,
+        integer_overflow: true,
+    },
+}
+
+cc_binary {
+    name: "vendor.qti.hardware.alarm-service",
+    relative_install_path: "hw",
+    vendor: true,
+    compile_multilib: "64",
+    srcs: ["service.cpp"],
+    generated_headers: ["vendor.qti.hardware.alarm-V1-ndk-headers"],
+    cflags: [
+        "-fsized-deallocation",
+        // Keep fatal libc++ checks on the trap path.
+        "-D_LIBCPP_VERBOSE_ABORT(...)=__builtin_trap()",
+    ],
+    shared_libs: [
+        "liblog",
+        "libcutils",
+        "libbase",
+        "libutils",
+        "libbinder",
+        "libhardware",
+        "libhidlbase",
+        "libbinder_ndk",
+        "libavservices_minijail",
+        "vendor.qti.hardware.alarm-impl",
+        "//vendor/lenovo/sm8850-common:vendor.qti.hardware.alarm-V1-ndk",
+    ],
+    sanitize: {
+        cfi: true,
+        integer_overflow: true,
+    },
+}
