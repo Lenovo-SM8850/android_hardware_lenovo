@@ -17,3 +17,30 @@ cc_binary {
         cfi: true,
     },
 }
+
+cc_binary {
+    name: "wfdservice64",
+    system_ext_specific: true,
+    compile_multilib: "64",
+    srcs: ["wfdservice.cpp"],
+    shared_libs: [
+        "liblog",
+        "libutils",
+        "libcutils",
+        "libbinder",
+        "//vendor/lenovo/sm8850-common:libwfdservice",
+        "//vendor/lenovo/sm8850-common:libmmosal",
+        "//vendor/lenovo/sm8850-common:libwfdcommonutils",
+        "//vendor/lenovo/sm8850-common:libwfdconfigutils",
+        "libhidlbase",
+        "libavservices_minijail",
+    ],
+    cflags: [
+        "-fno-stack-protector",
+        "-fsized-deallocation",
+    ],
+    sanitize: {
+        cfi: true,
+        integer_overflow: true,
+    },
+}
