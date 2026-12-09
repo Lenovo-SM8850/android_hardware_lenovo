@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Stock carrier defaults with the loader settings entry. -->
 <carrier_config_list>
     <carrier_config>
         <boolean name="apn_expand_bool" value="true" />
@@ -3010,5 +3011,9 @@
     </carrier_config>
     <carrier_config mcc="420" mnc="04">
         <boolean name="config_support_set_all_call_barring_over_ims" value="false" />
+    </carrier_config>
+    <carrier_config>
+        <boolean name="carrier_settings_enable_bool" value="true" />
+        <string name="carrier_settings_activity_component_name_string">io.github.miner7222.mcfg/.McfgStatusActivity</string>
     </carrier_config>
 </carrier_config_list>
