@@ -35,8 +35,6 @@
         <item>264</item>
         <item>265</item>
     </integer-array>
-    <string-array name="config_messaging_read_restriction_allowlist" translatable="false">
-    </string-array>
     <string-array name="config_mobile_tcp_buffers" translatable="false">
         <item>5gnr:2097152,6291456,16777216,512000,2097152,8388608</item>
         <item>lte:2097152,4194304,8388608,262144,524288,1048576</item>
@@ -144,9 +142,7 @@
     <bool name="config_automatic_brightness_available">true</bool>
     <bool name="config_bluetooth_hfp_inband_ringing_support">true</bool>
     <bool name="config_bluetooth_le_peripheral_mode_supported">true</bool>
-    <bool name="config_camera_sound_forced">false</bool>
     <bool name="config_carrier_volte_available">true</bool>
-    <bool name="config_cellBroadcastAppLinks">true</bool>
     <bool name="config_device_volte_available">true</bool>
     <bool name="config_device_vt_available">true</bool>
     <bool name="config_device_wfc_ims_available">true</bool>
@@ -157,10 +153,8 @@
     <bool name="config_enhanced_iwlan_handover_check">false</bool>
     <bool name="config_honor_data_retry_timer_for_emergency_network">true</bool>
     <bool name="config_hotswapCapable">true</bool>
-    <bool name="config_powerDecoupleInteractiveModeFromDisplay">false</bool>
     <bool name="config_setColorTransformAccelerated">true</bool>
     <bool name="config_showNavigationBar">true</bool>
-    <bool name="config_sms_decode_gsm_8bit_data">true</bool>
     <bool name="config_speed_up_audio_on_mt_calls">true</bool>
     <bool name="config_stkNoAlphaUsrCnf">false</bool>
     <bool name="config_supportAudioSourceUnprocessed">true</bool>
