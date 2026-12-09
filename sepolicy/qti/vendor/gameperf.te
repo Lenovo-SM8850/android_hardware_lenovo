@@ -26,3 +26,10 @@ allow vendor_gameperf appdomain:process { getsched setsched };
 type vendor_gameperf_data_file, file_type, data_file_type;
 allow vendor_gameperf vendor_gameperf_data_file:dir create_dir_perms;
 allow vendor_gameperf vendor_gameperf_data_file:file create_file_perms;
+
+# Legacy data directory
+type vendor_game_policy_data_file, file_type, data_file_type;
+allow vendor_gameperf vendor_game_policy_data_file:dir { r_dir_perms write remove_name rmdir };
+allow vendor_gameperf vendor_game_policy_data_file:file { getattr unlink relabelfrom };
+allow vendor_gameperf vendor_game_policy_data_file:{ lnk_file fifo_file sock_file } getattr;
+allow vendor_gameperf vendor_gameperf_data_file:file relabelto;

@@ -4,6 +4,7 @@
 #include "Threads.h"
 #include "Tuning.h"
 #include "Graphics.h"
+#include "Migrate.h"
 #include "QspmClient.h"
 #include <aidl/io/github/miner7222/gameperf/BnGamePerf.h>
 #include <aidl/vendor/lenovo/hardware/gametuning/BnGameTuning.h>
@@ -15,6 +16,7 @@
 #include <dirent.h>
 #include <dlfcn.h>
 #include <sys/stat.h>
+#include <sys/xattr.h>
 #include <time.h>
 #include <unistd.h>
 #include <algorithm>
@@ -24,6 +26,7 @@
 #include <cmath>
 #include <condition_variable>
 #include <cstdlib>
+#include <cstring>
 #include <deque>
 #include <map>
 #include <memory>
@@ -372,6 +375,14 @@ std::map<int, CpuTimes> readCpuTimes() {
         times[std::atoi(name.c_str() + 3)] = {busy, busy + idle};
     }
     return times;
+}
+bool relabelData(const std::string& path) {
+    static const char kLabel[] = "u:object_r:vendor_gameperf_data_file:s0";
+    char current[sizeof(kLabel) + 1];
+    const ssize_t length = lgetxattr(path.c_str(), "security.selinux", current, sizeof(current));
+    if (length >= static_cast<ssize_t>(sizeof(kLabel) - 1) && length <= static_cast<ssize_t>(sizeof(kLabel)) &&
+        std::memcmp(current, kLabel, sizeof(kLabel) - 1) == 0) return true;
+    return lsetxattr(path.c_str(), "security.selinux", kLabel, sizeof(kLabel), 0) == 0;
 }
 } // namespace
 
@@ -1848,6 +1859,25 @@ class TuningBinder final : public gt::BnGameTuning {
 int main(int argc, char** argv) {
     android::base::InitLogging(argv, android::base::LogdLogger(android::base::SYSTEM));
     (void)argc;
+    const auto migrated = gameperf::migrateLegacyData("/data/vendor/gamepolicy", "/data/vendor/gameperf",
+                                                     gameperf::relabelData);
+    if (migrated.found || !migrated.complete()) {
+        std::ostringstream text;
+        text << "Moved game data from /data/vendor/gamepolicy: moved=" << migrated.moved
+             << " replaced=" << migrated.replaced << " superseded=" << migrated.superseded
+             << " dropped=" << migrated.dropped << " skipped=" << migrated.skipped
+             << " failed=" << migrated.failed;
+        if (migrated.complete()) LOG(INFO) << text.str(); else LOG(ERROR) << text.str();
+    }
+    bool skipBuiltinArchive = false;
+    {
+        struct stat st;
+        if (lstat("/data/vendor/gameperf/builtins.xml", &st) != 0) {
+            skipBuiltinArchive = errno != ENOENT ||
+                                 (lstat("/data/vendor/gamepolicy/builtins.xml", &st) == 0 &&
+                                  S_ISREG(st.st_mode));
+        }
+    }
     gameperf::Threads threads([](const std::string& message) { LOG(WARNING) << message; },
                                 [](const std::string& message) { LOG(INFO) << message; });
     threads.recover();
@@ -1878,7 +1908,7 @@ int main(int argc, char** argv) {
     }
     // Without both cluster masks, custom thread masks cannot be validated against real CPUs.
     policy.resolve(opps, coreCounts, presentKnown ? present : 0);
-    if (!policy.updateBuiltinArchive("/data/vendor/gameperf", &error))
+    if (!skipBuiltinArchive && !policy.updateBuiltinArchive("/data/vendor/gameperf", &error))
         LOG(WARNING) << "Cannot capture built-in policy: " << error;
     for (const auto& diagnostic : policy.diagnostics) LOG(WARNING) << diagnostic;
     LOG(INFO) << "Loaded game policy " << policy.version << ", " << policy.games.size()
