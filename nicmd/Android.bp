@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: Apache-2.0
+
+cc_binary {
+    name: "nicmd",
+    vendor: true,
+    compile_multilib: "64",
+    srcs: ["nicmd.cpp"],
+    cflags: [
+        "-fexceptions",
+        "-fsized-deallocation",
+    ],
+    shared_libs: [
+        "libutils",
+        "//vendor/lenovo/sm8850-common:libdsutils",
+        "//vendor/lenovo/sm8850-common:libnicm",
+        "//vendor/lenovo/sm8850-common:libnicm_internal",
+        "//vendor/lenovo/sm8850-common:libnicm_utils",
+        "//vendor/lenovo/sm8850-common:libnicm_recovery",
+        "//vendor/lenovo/sm8850-common:libnicm_modemproxy",
+        "libc++",
+    ],
+    system_shared_libs: ["libc", "libm", "libdl"],
+    rtti: true,
+    sanitize: {
+        cfi: true,
+    },
+}
