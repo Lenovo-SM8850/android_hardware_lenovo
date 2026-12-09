@@ -113,7 +113,7 @@ int qrtr_new_server(int sock, uint32_t service, uint16_t version, uint16_t insta
 	pkt.server.node = cpu_to_le32(sq.sq_node);
 	pkt.server.port = cpu_to_le32(sq.sq_port);
 
-	return qrtr_sendto(sock, sq.sq_node, QRTR_PORT_CTRL, &pkt, sizeof(pkt));
+	return qrtr_sendto(sock, sq.sq_node, QRTR_PORT_CTRL, &pkt, sizeof(pkt)) < 0 ? -1 : 0;
 }
 
 int qrtr_remove_server(int sock, uint32_t service, uint16_t version, uint16_t instance)
@@ -132,7 +132,7 @@ int qrtr_remove_server(int sock, uint32_t service, uint16_t version, uint16_t in
 	pkt.server.node = cpu_to_le32(sq.sq_node);
 	pkt.server.port = cpu_to_le32(sq.sq_port);
 
-	return qrtr_sendto(sock, sq.sq_node, QRTR_PORT_CTRL, &pkt, sizeof(pkt));
+	return qrtr_sendto(sock, sq.sq_node, QRTR_PORT_CTRL, &pkt, sizeof(pkt)) < 0 ? -1 : 0;
 }
 
 int qrtr_publish(int sock, uint32_t service, uint16_t version, uint16_t instance)
@@ -159,7 +159,7 @@ int qrtr_new_lookup(int sock, uint32_t service, uint16_t version, uint16_t insta
 	pkt.server.service = cpu_to_le32(service);
 	pkt.server.instance = cpu_to_le32(instance << 8 | version);
 
-	return qrtr_sendto(sock, sq.sq_node, QRTR_PORT_CTRL, &pkt, sizeof(pkt));
+	return qrtr_sendto(sock, sq.sq_node, QRTR_PORT_CTRL, &pkt, sizeof(pkt)) < 0 ? -1 : 0;
 }
 
 int qrtr_remove_lookup(int sock, uint32_t service, uint16_t version, uint16_t instance)
@@ -178,7 +178,7 @@ int qrtr_remove_lookup(int sock, uint32_t service, uint16_t version, uint16_t in
 	pkt.server.node = cpu_to_le32(sq.sq_node);
 	pkt.server.port = cpu_to_le32(sq.sq_port);
 
-	return qrtr_sendto(sock, sq.sq_node, QRTR_PORT_CTRL, &pkt, sizeof(pkt));
+	return qrtr_sendto(sock, sq.sq_node, QRTR_PORT_CTRL, &pkt, sizeof(pkt)) < 0 ? -1 : 0;
 }
 
 int qrtr_poll(int sock, unsigned int ms)
