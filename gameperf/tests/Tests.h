@@ -11,4 +11,5 @@ void archiveIoFault(bool failOpen, bool failSync);
 namespace gameperf { class Policy; bool archiveRoundTrip(const Policy&); }
 #endif
 void graphicsTests(const char* tempDir);
+void migrateTests(const char* tempDir);
 void analysisTests(const char* baldurXml, const char* baldurOverlay);

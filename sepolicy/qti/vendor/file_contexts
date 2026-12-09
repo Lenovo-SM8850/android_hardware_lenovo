@@ -26,3 +26,4 @@
 /data/vendor/mcfg-loader(/.*)? u:object_r:vendor_lenovo_mcfg_data_file:s0
 /vendor/bin/hw/io\.github\.miner7222\.gameperf-service u:object_r:vendor_gameperf_exec:s0
 /data/vendor/gameperf(/.*)? u:object_r:vendor_gameperf_data_file:s0
+/data/vendor/gamepolicy(/.*)? u:object_r:vendor_game_policy_data_file:s0

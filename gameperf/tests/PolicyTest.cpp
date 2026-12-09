@@ -923,6 +923,7 @@ int main(int argc, char** argv) {
         recorderTests(argv[5]);
         analysisTests(argv[3], argv[4]);
         graphicsTests(argv[5]);
+        migrateTests(argv[5]);
         return 0;
     } catch (const std::exception& e) { std::cerr << "FAIL " << e.what() << '\n'; return 1; }
 }
