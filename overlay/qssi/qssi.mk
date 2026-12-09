@@ -4,7 +4,10 @@
 
 PRODUCT_PACKAGES += \
     CarrierConfigResCommon \
-    TelephonyResCommon
+    FrameworksResCommon \
+    SystemUIResCommon \
+    TelephonyResCommon \
+    WifiResCommon
 
 PRODUCT_SOONG_NAMESPACES += \
     $(LOCAL_PATH)
