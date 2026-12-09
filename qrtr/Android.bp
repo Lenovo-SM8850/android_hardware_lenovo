@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: Apache-2.0
+
+cc_library_shared {
+    name: "libqrtr",
+    vendor: true,
+    compile_multilib: "64",
+    srcs: [
+        "lib/qmi.c",
+        "lib/qrtr.c",
+    ],
+    local_include_dirs: [
+        "lib",
+        "src",
+    ],
+    cflags: [
+        "-Wno-error",
+        // Control-packet helpers call qrtr_sendto through the PLT, so it stays interposable
+        "-fsemantic-interposition",
+    ],
+    version_script: "libqrtr.map.txt",
+    sanitize: {
+        cfi: true,
+        integer_overflow: true,
+    },
+}
