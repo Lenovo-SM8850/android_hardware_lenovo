@@ -76,3 +76,57 @@ aidl_interface {
     ],
     frozen: true,
 }
+
+genrule {
+    name: "vendor.qti.qspmhal-V1-ndk-headers",
+    tools: ["aidl"],
+    srcs: ["qspmhal/**/*.aidl"],
+    out: [
+        "include/aidl/vendor/qti/qspmhal/Command.h",
+        "include/aidl/vendor/qti/qspmhal/IQspmhal.h",
+        "include/aidl/vendor/qti/qspmhal/BnQspmhal.h",
+        "include/aidl/vendor/qti/qspmhal/BpQspmhal.h",
+        "include/aidl/vendor/qti/qspmhal/ParcelableMemory.h",
+        "include/aidl/vendor/qti/qspmhal/ProfData.h",
+    ],
+    export_include_dirs: ["include"],
+    cmd: "set -e; for f in $(in); do case $$f in */vendor/qti/qspmhal/*.aidl) " +
+        "$(location aidl) --lang=ndk --structured --version=1 --trace " +
+        "--hash=d43cd1309bd4375f541a73ac5fe6b77ad29ee729 --stability=vintf --min_sdk_version=29 " +
+        "-I$${f%/vendor/qti/qspmhal/*} -h $(genDir)/include -o $(genDir)/src $$f;; esac; done",
+}
+
+genrule {
+    name: "vendor.qti.qspmhal-V1-ndk-source",
+    tools: ["aidl"],
+    srcs: ["qspmhal/**/*.aidl"],
+    out: [
+        "src/vendor/qti/qspmhal/Command.cpp",
+        "src/vendor/qti/qspmhal/IQspmhal.cpp",
+        "src/vendor/qti/qspmhal/ParcelableMemory.cpp",
+        "src/vendor/qti/qspmhal/ProfData.cpp",
+    ],
+    cmd: "set -e; for f in $(in); do case $$f in */vendor/qti/qspmhal/*.aidl) " +
+        "$(location aidl) --lang=ndk --structured --version=1 --trace " +
+        "--hash=d43cd1309bd4375f541a73ac5fe6b77ad29ee729 --stability=vintf --min_sdk_version=29 " +
+        "-I$${f%/vendor/qti/qspmhal/*} -h $(genDir)/include -o $(genDir)/src $$f;; esac; done",
+}
+
+cc_library_shared {
+    name: "vendor.qti.qspmhal-V1-ndk",
+    vendor_available: true,
+    system_ext_specific: true,
+    compile_multilib: "64",
+    generated_sources: ["vendor.qti.qspmhal-V1-ndk-source"],
+    generated_headers: ["vendor.qti.qspmhal-V1-ndk-headers"],
+    export_generated_headers: ["vendor.qti.qspmhal-V1-ndk-headers"],
+    shared_libs: [
+        "libbinder_ndk",
+        "android.hardware.common-V2-ndk",
+    ],
+    export_shared_lib_headers: ["android.hardware.common-V2-ndk"],
+    cflags: ["-DBINDER_STABILITY_SUPPORT"],
+    sanitize: {
+        cfi: true,
+    },
+}
