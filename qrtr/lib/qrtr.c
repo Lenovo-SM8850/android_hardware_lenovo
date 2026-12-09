@@ -204,7 +204,7 @@ int qrtr_recv(int sock, void *buf, unsigned int bsz)
 
 int qrtr_recvfrom(int sock, void *buf, unsigned int bsz, uint32_t *node, uint32_t *port)
 {
-	struct sockaddr_qrtr sq;
+	struct sockaddr_qrtr sq = {};
 	socklen_t sl;
 	int rc;
 
