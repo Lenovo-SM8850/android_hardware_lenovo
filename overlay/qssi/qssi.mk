@@ -3,6 +3,7 @@
 #
 
 PRODUCT_PACKAGES += \
+    CarrierConfigResCommon \
     TelephonyResCommon
 
 PRODUCT_SOONG_NAMESPACES += \
