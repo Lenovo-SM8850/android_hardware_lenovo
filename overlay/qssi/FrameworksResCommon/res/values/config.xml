@@ -1,40 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <resources>
-    <integer-array name="config_autoBrightnessLcdBacklightValues">
-        <item>10</item>
-        <item>20</item>
-        <item>40</item>
-        <item>70</item>
-        <item>110</item>
-        <item>160</item>
-        <item>200</item>
-        <item>255</item>
-    </integer-array>
-    <integer-array name="config_autoBrightnessLevels">
-        <item>10</item>
-        <item>30</item>
-        <item>60</item>
-        <item>100</item>
-        <item>150</item>
-        <item>210</item>
-        <item>255</item>
-    </integer-array>
-    <integer-array name="config_availableColorModes">
-        <item>0</item>
-        <item>1</item>
-        <item>3</item>
-        <item>256</item>
-        <item>257</item>
-        <item>258</item>
-        <item>259</item>
-        <item>260</item>
-        <item>261</item>
-        <item>262</item>
-        <item>263</item>
-        <item>264</item>
-        <item>265</item>
-    </integer-array>
     <string-array name="config_mobile_tcp_buffers" translatable="false">
         <item>5gnr:2097152,6291456,16777216,512000,2097152,8388608</item>
         <item>lte:2097152,4194304,8388608,262144,524288,1048576</item>
@@ -92,8 +58,6 @@
     <bool name="config_device_volte_available">true</bool>
     <bool name="config_device_vt_available">true</bool>
     <bool name="config_device_wfc_ims_available">true</bool>
-    <bool name="config_dozeAlwaysOnDisplayAvailable">true</bool>
-    <bool name="config_dozeAlwaysOnEnabled">false</bool>
     <bool name="config_enable_iwlan_handover_policy">false</bool>
     <bool name="config_enhanced_iwlan_handover_check">false</bool>
     <bool name="config_honor_data_retry_timer_for_emergency_network">true</bool>
@@ -110,12 +74,8 @@
     <bool name="config_voice_data_sms_auto_fallback">true</bool>
     <bool name="config_wifiDisplaySupportsProtectedBuffers">true</bool>
     <bool name="skip_restoring_network_selection">true</bool>
-    <integer name="config_defaultPeakRefreshRate">240</integer>
-    <integer name="config_defaultRefreshRate">0</integer>
     <integer name="config_default_cellular_usage_setting">-1</integer>
-    <integer name="config_screenBrightnessDoze">17</integer>
     <integer name="max_allowed_data_mode">2</integer>
-    <string name="config_dozeComponent" translatable="false">com.android.systemui/com.android.systemui.doze.DozeService</string>
     <string name="config_mms_user_agent" translatable="false">Android-Mms/2.0</string>
     <string name="config_mms_user_agent_profile_url" translatable="false">http://www.google.com/oha/rdf/ua-profile-kila.xml</string>
     <string name="config_persistentDataPackageName" translatable="false">com.google.android.gms</string>
