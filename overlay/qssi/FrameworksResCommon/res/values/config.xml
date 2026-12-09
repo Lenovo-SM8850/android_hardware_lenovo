@@ -69,46 +69,6 @@
     <string-array name="config_oem_enabled_satellite_country_codes" translatable="false">
         <item>US</item>
     </string-array>
-    <string-array name="config_tether_bluetooth_regexs" translatable="false">
-        <item>bnep\\d</item>
-        <item>bt-pan</item>
-    </string-array>
-    <string-array name="config_tether_dhcp_range" translatable="false">
-        <item>192.168.42.2</item>
-        <item>192.168.42.254</item>
-        <item>192.168.43.2</item>
-        <item>192.168.43.254</item>
-        <item>192.168.44.2</item>
-        <item>192.168.44.254</item>
-        <item>192.168.45.2</item>
-        <item>192.168.45.254</item>
-        <item>192.168.46.2</item>
-        <item>192.168.46.254</item>
-        <item>192.168.47.2</item>
-        <item>192.168.47.254</item>
-        <item>192.168.48.2</item>
-        <item>192.168.48.254</item>
-        <item>192.168.49.2</item>
-        <item>192.168.49.254</item>
-        <item>192.168.50.2</item>
-        <item>192.168.50.254</item>
-        <item>192.168.51.2</item>
-        <item>192.168.51.254</item>
-    </string-array>
-    <integer-array name="config_tether_upstream_types">
-        <item>0</item>
-        <item>1</item>
-        <item>5</item>
-        <item>7</item>
-    </integer-array>
-    <string-array name="config_tether_usb_regexs" translatable="false">
-        <item>usb\\d</item>
-        <item>rndis\\d</item>
-    </string-array>
-    <string-array name="config_tether_wifi_regexs" translatable="false">
-        <item>softap0</item>
-        <item>wlan0</item>
-    </string-array>
     <string-array name="networkAttributes" translatable="false">
         <item>wifi,1,1,1,-1,true</item>
         <item>mobile,0,0,0,-1,true</item>
@@ -146,7 +106,6 @@
     <bool name="config_device_volte_available">true</bool>
     <bool name="config_device_vt_available">true</bool>
     <bool name="config_device_wfc_ims_available">true</bool>
-    <bool name="config_dozeAfterScreenOff">true</bool>
     <bool name="config_dozeAlwaysOnDisplayAvailable">true</bool>
     <bool name="config_dozeAlwaysOnEnabled">false</bool>
     <bool name="config_enable_iwlan_handover_policy">false</bool>
@@ -164,14 +123,6 @@
     <bool name="config_unplugTurnsOnScreen">true</bool>
     <bool name="config_voice_data_sms_auto_fallback">true</bool>
     <bool name="config_wifiDisplaySupportsProtectedBuffers">true</bool>
-    <bool name="config_wifi_background_scan_support">true</bool>
-    <bool name="config_wifi_batched_scan_supported">true</bool>
-    <bool name="config_wifi_connected_mac_randomization_supported">true</bool>
-    <bool name="config_wifi_dual_band_support">true</bool>
-    <bool name="config_wifi_dual_sap_mode_enabled">true</bool>
-    <bool name="config_wifi_p2p_mac_randomization_supported">true</bool>
-    <bool name="config_wifi_softap_acs_supported">true</bool>
-    <bool name="config_wifi_softap_ieee80211ac_supported">true</bool>
     <bool name="skip_restoring_network_selection">true</bool>
     <integer name="config_defaultPeakRefreshRate">240</integer>
     <integer name="config_defaultRefreshRate">0</integer>
@@ -180,12 +131,10 @@
     <integer name="max_allowed_data_mode">2</integer>
     <string name="config_defaultSms" translatable="false">com.android.mms</string>
     <string name="config_dozeComponent" translatable="false">com.android.systemui/com.android.systemui.doze.DozeService</string>
-    <string name="config_emergency_apn" translatable="false"></string>
     <string name="config_mms_user_agent" translatable="false">Android-Mms/2.0</string>
     <string name="config_mms_user_agent_profile_url" translatable="false">http://www.google.com/oha/rdf/ua-profile-kila.xml</string>
     <string name="config_oem_enabled_satellite_s2cell_file" translatable="false">/vendor/etc/telephony/sats2.dat</string>
     <string name="config_oem_enabled_satellite_sos_handover_app" translatable="false">com.google.android.apps.stargate;com.google.android.apps.stargate.questionnaire.QuestionnaireHomeActivity</string>
-    <string name="config_optionalPackageVerifierName" translatable="false">seemp.service</string>
     <string name="config_persistentDataPackageName" translatable="false">com.google.android.gms</string>
     <string name="config_pointing_ui_class" translatable="false">com.google.android.apps.scone.satellite.pointingui.ui.PointingUiActivity</string>
     <string name="config_pointing_ui_package" translatable="false">com.google.android.apps.scone</string>
