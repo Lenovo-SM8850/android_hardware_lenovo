@@ -1062,11 +1062,11 @@ static void uevent_event(const unique_fd &uevent_fd, struct Usb *usb) {
     if (match.str(1).find("f8800") != std::string::npos) {
       ALOGI("Restarting host mode for %s controller", match.str(1).c_str());
 
-      WriteStringToFile("/sys/bus/platform/drivers/xhci-hcd/unbind",
-                        match.str(2));
+      WriteStringToFile(match.str(2),
+                        "/sys/bus/platform/drivers/xhci-hcd/unbind");
       std::this_thread::sleep_for(std::chrono::seconds(1));
-      WriteStringToFile("/sys/bus/platform/drivers/xhci-hcd/bind",
-                        match.str(2));
+      WriteStringToFile(match.str(2),
+                        "/sys/bus/platform/drivers/xhci-hcd/bind");
     }
   } else if (std::regex_match(msg, match, bus_reset_regex)) {
     std::csub_match devpath = match[1];
