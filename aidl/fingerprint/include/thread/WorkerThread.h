@@ -16,14 +16,16 @@
 
 #pragma once
 
+#include <atomic>
+#include <condition_variable>
+#include <deque>
+#include <memory>
 #include <mutex>
-#include <optional>
-#include <queue>
 #include <thread>
 
 #include "Callable.h"
 
-namespace aidl::android::hardware::biometrics {
+namespace aidl::android::hardware::biometrics::fingerprint {
 
 // A class that encapsulates a worker thread and a task queue, and provides a convenient interface
 // for a Session to schedule its tasks for asynchronous execution.
@@ -76,4 +78,4 @@ class WorkerThread {
     std::thread mThread;
 };
 
-}  // namespace aidl::android::hardware::biometrics
+}  // namespace aidl::android::hardware::biometrics::fingerprint

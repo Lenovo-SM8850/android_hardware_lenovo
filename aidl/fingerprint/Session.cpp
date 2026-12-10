@@ -16,25 +16,16 @@
 
 #include "Session.h"
 
+#include "FingerprintEngine.h"
+
 #include <android-base/logging.h>
 
 #include "util/CancellationSignal.h"
 
-#undef LOG_TAG
-#define LOG_TAG "FingerprintVirtualHalSession"
-
 namespace aidl::android::hardware::biometrics::fingerprint {
 
-void onClientDeath(void* cookie) {
-    LOG(INFO) << "FingerprintService has died";
-    Session* session = static_cast<Session*>(cookie);
-    if (session && !session->isClosed()) {
-        session->close();
-    }
-}
-
 Session::Session(int sensorId, int userId, std::shared_ptr<ISessionCallback> cb,
-                 FakeFingerprintEngine* engine, WorkerThread* worker)
+                 FingerprintEngine* engine, WorkerThread* worker)
     : mSensorId(sensorId),
       mUserId(userId),
       mCb(std::move(cb)),
@@ -48,45 +39,33 @@ Session::Session(int sensorId, int userId, std::shared_ptr<ISessionCallback> cb,
     CHECK(mWorker);
     CHECK(mCb);
 
-    mDeathRecipient = AIBinder_DeathRecipient_new(onClientDeath);
+    mEngine->setSessionCallback(mCb);
+    mEngine->setActiveGroup(mUserId);
 }
 
-binder_status_t Session::linkToDeath(AIBinder* binder) {
-    return AIBinder_linkToDeath(binder, mDeathRecipient, this);
-}
-
-void Session::scheduleStateOrCrash(SessionState state) {
-    // TODO(b/166800618): call enterIdling from the terminal callbacks and restore these checks.
-    // CHECK(mScheduledState == SessionState::IDLING);
-    // CHECK(mCurrentState == SessionState::IDLING);
+void Session::scheduleState(SessionState state) {
     mScheduledState = state;
 }
 
-void Session::enterStateOrCrash(SessionState state) {
-    CHECK(mScheduledState == state);
+void Session::enterState(SessionState state) {
     mCurrentState = state;
     mScheduledState = SessionState::IDLING;
 }
 
 void Session::enterIdling() {
-    // TODO(b/166800618): call enterIdling from the terminal callbacks and rethink this conditional.
     if (mCurrentState != SessionState::CLOSED) {
         mCurrentState = SessionState::IDLING;
     }
 }
 
-bool Session::isClosed() {
-    return mCurrentState == SessionState::CLOSED;
-}
-
 ndk::ScopedAStatus Session::generateChallenge() {
     LOG(INFO) << "generateChallenge";
-    scheduleStateOrCrash(SessionState::GENERATING_CHALLENGE);
+    scheduleState(SessionState::GENERATING_CHALLENGE);
 
-    mWorker->schedule(Callable::from([this] {
-        enterStateOrCrash(SessionState::GENERATING_CHALLENGE);
-        mEngine->generateChallengeImpl(mCb.get());
-        enterIdling();
+    mWorker->schedule(Callable::from([session = ref<Session>()] {
+        session->enterState(SessionState::GENERATING_CHALLENGE);
+        session->mEngine->generateChallengeImpl(session->mCb.get());
+        session->enterIdling();
     }));
 
     return ndk::ScopedAStatus::ok();
@@ -94,12 +73,12 @@ ndk::ScopedAStatus Session::generateChallenge() {
 
 ndk::ScopedAStatus Session::revokeChallenge(int64_t challenge) {
     LOG(INFO) << "revokeChallenge";
-    scheduleStateOrCrash(SessionState::REVOKING_CHALLENGE);
+    scheduleState(SessionState::REVOKING_CHALLENGE);
 
-    mWorker->schedule(Callable::from([this, challenge] {
-        enterStateOrCrash(SessionState::REVOKING_CHALLENGE);
-        mEngine->revokeChallengeImpl(mCb.get(), challenge);
-        enterIdling();
+    mWorker->schedule(Callable::from([session = ref<Session>(), challenge] {
+        session->enterState(SessionState::REVOKING_CHALLENGE);
+        session->mEngine->revokeChallengeImpl(session->mCb.get(), challenge);
+        session->enterIdling();
     }));
 
     return ndk::ScopedAStatus::ok();
@@ -108,76 +87,76 @@ ndk::ScopedAStatus Session::revokeChallenge(int64_t challenge) {
 ndk::ScopedAStatus Session::enroll(const keymaster::HardwareAuthToken& hat,
                                    std::shared_ptr<common::ICancellationSignal>* out) {
     LOG(INFO) << "enroll";
-    scheduleStateOrCrash(SessionState::ENROLLING);
+    scheduleState(SessionState::ENROLLING);
 
     std::promise<void> cancellationPromise;
     auto cancFuture = cancellationPromise.get_future();
 
-    mWorker->schedule(Callable::from([this, hat, cancFuture = std::move(cancFuture)] {
-        enterStateOrCrash(SessionState::ENROLLING);
+    mWorker->schedule(Callable::from([session = ref<Session>(), hat, cancFuture = std::move(cancFuture)] {
+        session->enterState(SessionState::ENROLLING);
         if (shouldCancel(cancFuture)) {
-            mCb->onError(Error::CANCELED, 0 /* vendorCode */);
+            session->mCb->onError(Error::CANCELED, 0 /* vendorCode */);
         } else {
-            mEngine->enrollImpl(mCb.get(), hat, cancFuture);
+            session->mEngine->enrollImpl(session->mCb.get(), hat);
         }
-        enterIdling();
+        session->enterIdling();
     }));
 
-    *out = SharedRefBase::make<CancellationSignal>(std::move(cancellationPromise));
+    *out = SharedRefBase::make<CancellationSignal>(std::move(cancellationPromise), mEngine);
     return ndk::ScopedAStatus::ok();
 }
 
 ndk::ScopedAStatus Session::authenticate(int64_t operationId,
                                          std::shared_ptr<common::ICancellationSignal>* out) {
     LOG(INFO) << "authenticate";
-    scheduleStateOrCrash(SessionState::AUTHENTICATING);
+    scheduleState(SessionState::AUTHENTICATING);
 
     std::promise<void> cancPromise;
     auto cancFuture = cancPromise.get_future();
 
-    mWorker->schedule(Callable::from([this, operationId, cancFuture = std::move(cancFuture)] {
-        enterStateOrCrash(SessionState::AUTHENTICATING);
+    mWorker->schedule(Callable::from([session = ref<Session>(), operationId, cancFuture = std::move(cancFuture)] {
+        session->enterState(SessionState::AUTHENTICATING);
         if (shouldCancel(cancFuture)) {
-            mCb->onError(Error::CANCELED, 0 /* vendorCode */);
+            session->mCb->onError(Error::CANCELED, 0 /* vendorCode */);
         } else {
-            mEngine->authenticateImpl(mCb.get(), operationId, cancFuture);
+            session->mEngine->authenticateImpl(session->mCb.get(), operationId);
         }
-        enterIdling();
+        session->enterIdling();
     }));
 
-    *out = SharedRefBase::make<CancellationSignal>(std::move(cancPromise));
+    *out = SharedRefBase::make<CancellationSignal>(std::move(cancPromise), mEngine);
     return ndk::ScopedAStatus::ok();
 }
 
 ndk::ScopedAStatus Session::detectInteraction(std::shared_ptr<common::ICancellationSignal>* out) {
     LOG(INFO) << "detectInteraction";
-    scheduleStateOrCrash(SessionState::DETECTING_INTERACTION);
+    scheduleState(SessionState::DETECTING_INTERACTION);
 
     std::promise<void> cancellationPromise;
     auto cancFuture = cancellationPromise.get_future();
 
-    mWorker->schedule(Callable::from([this, cancFuture = std::move(cancFuture)] {
-        enterStateOrCrash(SessionState::DETECTING_INTERACTION);
+    mWorker->schedule(Callable::from([session = ref<Session>(), cancFuture = std::move(cancFuture)] {
+        session->enterState(SessionState::DETECTING_INTERACTION);
         if (shouldCancel(cancFuture)) {
-            mCb->onError(Error::CANCELED, 0 /* vendorCode */);
+            session->mCb->onError(Error::CANCELED, 0 /* vendorCode */);
         } else {
-            mEngine->detectInteractionImpl(mCb.get(), cancFuture);
+            session->mEngine->detectInteractionImpl(session->mCb.get());
         }
-        enterIdling();
+        session->enterIdling();
     }));
 
-    *out = SharedRefBase::make<CancellationSignal>(std::move(cancellationPromise));
+    *out = SharedRefBase::make<CancellationSignal>(std::move(cancellationPromise), mEngine);
     return ndk::ScopedAStatus::ok();
 }
 
 ndk::ScopedAStatus Session::enumerateEnrollments() {
     LOG(INFO) << "enumerateEnrollments";
-    scheduleStateOrCrash(SessionState::ENUMERATING_ENROLLMENTS);
+    scheduleState(SessionState::ENUMERATING_ENROLLMENTS);
 
-    mWorker->schedule(Callable::from([this] {
-        enterStateOrCrash(SessionState::ENUMERATING_ENROLLMENTS);
-        mEngine->enumerateEnrollmentsImpl(mCb.get());
-        enterIdling();
+    mWorker->schedule(Callable::from([session = ref<Session>()] {
+        session->enterState(SessionState::ENUMERATING_ENROLLMENTS);
+        session->mEngine->enumerateEnrollmentsImpl(session->mCb.get());
+        session->enterIdling();
     }));
 
     return ndk::ScopedAStatus::ok();
@@ -185,12 +164,12 @@ ndk::ScopedAStatus Session::enumerateEnrollments() {
 
 ndk::ScopedAStatus Session::removeEnrollments(const std::vector<int32_t>& enrollmentIds) {
     LOG(INFO) << "removeEnrollments, size:" << enrollmentIds.size();
-    scheduleStateOrCrash(SessionState::REMOVING_ENROLLMENTS);
+    scheduleState(SessionState::REMOVING_ENROLLMENTS);
 
-    mWorker->schedule(Callable::from([this, enrollmentIds] {
-        enterStateOrCrash(SessionState::REMOVING_ENROLLMENTS);
-        mEngine->removeEnrollmentsImpl(mCb.get(), enrollmentIds);
-        enterIdling();
+    mWorker->schedule(Callable::from([session = ref<Session>(), enrollmentIds] {
+        session->enterState(SessionState::REMOVING_ENROLLMENTS);
+        session->mEngine->removeEnrollmentsImpl(session->mCb.get(), enrollmentIds);
+        session->enterIdling();
     }));
 
     return ndk::ScopedAStatus::ok();
@@ -198,12 +177,12 @@ ndk::ScopedAStatus Session::removeEnrollments(const std::vector<int32_t>& enroll
 
 ndk::ScopedAStatus Session::getAuthenticatorId() {
     LOG(INFO) << "getAuthenticatorId";
-    scheduleStateOrCrash(SessionState::GETTING_AUTHENTICATOR_ID);
+    scheduleState(SessionState::GETTING_AUTHENTICATOR_ID);
 
-    mWorker->schedule(Callable::from([this] {
-        enterStateOrCrash(SessionState::GETTING_AUTHENTICATOR_ID);
-        mEngine->getAuthenticatorIdImpl(mCb.get());
-        enterIdling();
+    mWorker->schedule(Callable::from([session = ref<Session>()] {
+        session->enterState(SessionState::GETTING_AUTHENTICATOR_ID);
+        session->mEngine->getAuthenticatorIdImpl(session->mCb.get());
+        session->enterIdling();
     }));
 
     return ndk::ScopedAStatus::ok();
@@ -211,12 +190,12 @@ ndk::ScopedAStatus Session::getAuthenticatorId() {
 
 ndk::ScopedAStatus Session::invalidateAuthenticatorId() {
     LOG(INFO) << "invalidateAuthenticatorId";
-    scheduleStateOrCrash(SessionState::INVALIDATING_AUTHENTICATOR_ID);
+    scheduleState(SessionState::INVALIDATING_AUTHENTICATOR_ID);
 
-    mWorker->schedule(Callable::from([this] {
-        enterStateOrCrash(SessionState::INVALIDATING_AUTHENTICATOR_ID);
-        mEngine->invalidateAuthenticatorIdImpl(mCb.get());
-        enterIdling();
+    mWorker->schedule(Callable::from([session = ref<Session>()] {
+        session->enterState(SessionState::INVALIDATING_AUTHENTICATOR_ID);
+        session->mEngine->invalidateAuthenticatorIdImpl(session->mCb.get());
+        session->enterIdling();
     }));
 
     return ndk::ScopedAStatus::ok();
@@ -224,12 +203,12 @@ ndk::ScopedAStatus Session::invalidateAuthenticatorId() {
 
 ndk::ScopedAStatus Session::resetLockout(const keymaster::HardwareAuthToken& hat) {
     LOG(INFO) << "resetLockout";
-    scheduleStateOrCrash(SessionState::RESETTING_LOCKOUT);
+    scheduleState(SessionState::RESETTING_LOCKOUT);
 
-    mWorker->schedule(Callable::from([this, hat] {
-        enterStateOrCrash(SessionState::RESETTING_LOCKOUT);
-        mEngine->resetLockoutImpl(mCb.get(), hat);
-        enterIdling();
+    mWorker->schedule(Callable::from([session = ref<Session>(), hat] {
+        session->enterState(SessionState::RESETTING_LOCKOUT);
+        session->mEngine->resetLockoutImpl(session->mCb.get(), hat);
+        session->enterIdling();
     }));
 
     return ndk::ScopedAStatus::ok();
@@ -237,40 +216,36 @@ ndk::ScopedAStatus Session::resetLockout(const keymaster::HardwareAuthToken& hat
 
 ndk::ScopedAStatus Session::close() {
     LOG(INFO) << "close";
-    // TODO(b/166800618): call enterIdling from the terminal callbacks and restore this check.
-    // CHECK(mCurrentState == SessionState::IDLING) << "Can't close a non-idling session.
-    // Crashing.";
     mCurrentState = SessionState::CLOSED;
+    mEngine->setSessionCallback(nullptr);
     mCb->onSessionClosed();
-    AIBinder_DeathRecipient_delete(mDeathRecipient);
     return ndk::ScopedAStatus::ok();
 }
 
 ndk::ScopedAStatus Session::onPointerDown(int32_t pointerId, int32_t x, int32_t y, float minor,
                                           float major) {
     LOG(INFO) << "onPointerDown";
-    mEngine->notifyFingerdown();
-    mWorker->schedule(Callable::from([this, pointerId, x, y, minor, major] {
-        mEngine->onPointerDownImpl(pointerId, x, y, minor, major);
-        enterIdling();
+    mWorker->schedule(Callable::from([session = ref<Session>(), pointerId, x, y, minor, major] {
+        session->mEngine->onPointerDownImpl(pointerId, x, y, minor, major);
+        session->enterIdling();
     }));
     return ndk::ScopedAStatus::ok();
 }
 
 ndk::ScopedAStatus Session::onPointerUp(int32_t pointerId) {
     LOG(INFO) << "onPointerUp";
-    mWorker->schedule(Callable::from([this, pointerId] {
-        mEngine->onPointerUpImpl(pointerId);
-        enterIdling();
+    mWorker->schedule(Callable::from([session = ref<Session>(), pointerId] {
+        session->mEngine->onPointerUpImpl(pointerId);
+        session->enterIdling();
     }));
     return ndk::ScopedAStatus::ok();
 }
 
 ndk::ScopedAStatus Session::onUiReady() {
     LOG(INFO) << "onUiReady";
-    mWorker->schedule(Callable::from([this] {
-        mEngine->onUiReadyImpl();
-        enterIdling();
+    mWorker->schedule(Callable::from([session = ref<Session>()] {
+        session->mEngine->onUiReadyImpl();
+        session->enterIdling();
     }));
     return ndk::ScopedAStatus::ok();
 }
@@ -306,10 +281,12 @@ ndk::ScopedAStatus Session::onContextChanged(const common::OperationContext& /*c
 }
 
 ndk::ScopedAStatus Session::onPointerCancelWithContext(const PointerContext& /*context*/) {
+    LOG(INFO) << "onPointerCancelWithContext";
     return ndk::ScopedAStatus::ok();
 }
 
-ndk::ScopedAStatus Session::setIgnoreDisplayTouches(bool /*shouldIgnore*/) {
+ndk::ScopedAStatus Session::setIgnoreDisplayTouches(bool shouldIgnore) {
+    LOG(INFO) << "setIgnoreDisplayTouches: " << shouldIgnore;
     return ndk::ScopedAStatus::ok();
 }
 

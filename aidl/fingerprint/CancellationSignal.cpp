@@ -16,18 +16,21 @@
 
 #include "util/CancellationSignal.h"
 
+#include "FingerprintEngine.h"
+
 #include <android-base/logging.h>
 #include <chrono>
 
-namespace aidl::android::hardware::biometrics {
+namespace aidl::android::hardware::biometrics::fingerprint {
 
-CancellationSignal::CancellationSignal(std::promise<void>&& cancellationPromise)
-    : mCancellationPromise(std::move(cancellationPromise)), isSet(false) {}
+CancellationSignal::CancellationSignal(std::promise<void>&& cancellationPromise,
+                                       FingerprintEngine* engine)
+    : mCancellationPromise(std::move(cancellationPromise)), mEngine(engine) {}
 
 ndk::ScopedAStatus CancellationSignal::cancel() {
-    if (!isSet) {
+    if (!mIsSet.exchange(true)) {
         mCancellationPromise.set_value();
-        isSet = true;
+        mEngine->cancel();
     }
     return ndk::ScopedAStatus::ok();
 }
@@ -37,4 +40,4 @@ bool shouldCancel(const std::future<void>& f) {
     return f.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
 }
 
-}  // namespace aidl::android::hardware::biometrics
+}  // namespace aidl::android::hardware::biometrics::fingerprint

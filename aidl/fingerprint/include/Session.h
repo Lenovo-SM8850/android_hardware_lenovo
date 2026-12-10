@@ -19,13 +19,14 @@
 #include <aidl/android/hardware/biometrics/fingerprint/BnSession.h>
 #include <aidl/android/hardware/biometrics/fingerprint/ISessionCallback.h>
 
-#include "FakeFingerprintEngine.h"
 #include "thread/WorkerThread.h"
 
 namespace aidl::android::hardware::biometrics::fingerprint {
 
 namespace common = aidl::android::hardware::biometrics::common;
 namespace keymaster = aidl::android::hardware::keymaster;
+
+class FingerprintEngine;
 
 enum class SessionState {
     IDLING,
@@ -42,12 +43,10 @@ enum class SessionState {
     RESETTING_LOCKOUT,
 };
 
-void onClientDeath(void* cookie);
-
 class Session : public BnSession {
   public:
     Session(int sensorId, int userId, std::shared_ptr<ISessionCallback> cb,
-            FakeFingerprintEngine* engine, WorkerThread* worker);
+            FingerprintEngine* engine, WorkerThread* worker);
 
     ndk::ScopedAStatus generateChallenge() override;
 
@@ -103,38 +102,17 @@ class Session : public BnSession {
 
     ndk::ScopedAStatus setIgnoreDisplayTouches(bool shouldIgnore) override;
 
-    binder_status_t linkToDeath(AIBinder* binder);
-
-    bool isClosed();
-
   private:
-    // Crashes the HAL if it's not currently idling because that would be an invalid state machine
-    // transition. Otherwise, sets the scheduled state to the given state.
-    void scheduleStateOrCrash(SessionState state);
-
-    // Crashes the HAL if the provided state doesn't match the previously scheduled state.
-    // Otherwise, transitions into the provided state, clears the scheduled state, and notifies
-    // the client about the transition by calling ISessionCallback#onStateChanged.
-    void enterStateOrCrash(SessionState state);
-
-    // Sets the current state to SessionState::IDLING and notifies the client about the transition
-    // by calling ISessionCallback#onStateChanged.
+    void scheduleState(SessionState state);
+    void enterState(SessionState state);
     void enterIdling();
 
     // The sensor and user IDs for which this session was created.
     int32_t mSensorId;
     int32_t mUserId;
 
-    // Callback for talking to the framework. This callback must only be called from non-binder
-    // threads to prevent nested binder calls and consequently a binder thread exhaustion.
-    // Practically, it means that this callback should always be called from the worker thread.
     std::shared_ptr<ISessionCallback> mCb;
-
-    // Module that communicates to the actual fingerprint hardware, keystore, TEE, etc. In real
-    // life such modules typically consume a lot of memory and are slow to initialize. This is here
-    // to showcase how such a module can be used within a Session without incurring the high
-    // initialization costs every time a Session is constructed.
-    FakeFingerprintEngine* mEngine;
+    FingerprintEngine* mEngine;
 
     // Worker thread that allows to schedule tasks for asynchronous execution.
     WorkerThread* mWorker;
@@ -143,9 +121,6 @@ class Session : public BnSession {
     // modified from both the main and the worker threads.
     std::atomic<SessionState> mScheduledState;
     std::atomic<SessionState> mCurrentState;
-
-    // Binder death handler.
-    AIBinder_DeathRecipient* mDeathRecipient;
 };
 
 }  // namespace aidl::android::hardware::biometrics::fingerprint

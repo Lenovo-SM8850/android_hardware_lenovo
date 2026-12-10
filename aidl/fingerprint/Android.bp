@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: Apache-2.0
+
+cc_binary {
+    name: "android.hardware.biometrics.fingerprint-service.gfcap",
+    vendor: true,
+    compile_multilib: "64",
+    relative_install_path: "hw",
+    vintf_fragments: ["android.hardware.biometrics.fingerprint-service.gfcap.xml"],
+    cpp_std: "gnu++20",
+    srcs: [
+        "CancellationSignal.cpp",
+        "FingerprintEngine.cpp",
+        "LockoutTracker.cpp",
+        "Session.cpp",
+        "WorkerThread.cpp",
+        "main.cpp",
+    ],
+    local_include_dirs: ["include"],
+    shared_libs: [
+        "libbase",
+        "libcutils",
+        "libhardware",
+        "libbinder_ndk",
+        "android.hardware.biometrics.fingerprint-V3-ndk",
+        "android.hardware.biometrics.common-V3-ndk",
+    ],
+    cflags: ["-Wall", "-Wextra", "-Werror"],
+    sanitize: {
+        cfi: true,
+        integer_overflow: true,
+    },
+}

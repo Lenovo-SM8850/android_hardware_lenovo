@@ -17,24 +17,27 @@
 #pragma once
 
 #include <aidl/android/hardware/biometrics/common/BnCancellationSignal.h>
-#include <functional>
+#include <atomic>
 #include <future>
 
-namespace aidl::android::hardware::biometrics {
+namespace aidl::android::hardware::biometrics::fingerprint {
+
+class FingerprintEngine;
 
 class CancellationSignal : public common::BnCancellationSignal {
   public:
-    explicit CancellationSignal(std::promise<void>&& cancellationPromise);
+    CancellationSignal(std::promise<void>&& cancellationPromise, FingerprintEngine* engine);
 
     ndk::ScopedAStatus cancel() override;
 
   private:
     std::promise<void> mCancellationPromise;
-    bool isSet;
+    FingerprintEngine* const mEngine;
+    std::atomic<bool> mIsSet = false;
 };
 
 // Returns whether the given cancellation future is ready, i.e. whether the operation corresponding
 // to this future should be cancelled.
 bool shouldCancel(const std::future<void>& cancellationFuture);
 
-}  // namespace aidl::android::hardware::biometrics
+}  // namespace aidl::android::hardware::biometrics::fingerprint
