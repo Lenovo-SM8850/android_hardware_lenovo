@@ -53,3 +53,19 @@ cc_binary {
         integer_overflow: true,
     },
 }
+
+cc_binary {
+    name: "power_off_alarm",
+    vendor: true,
+    compile_multilib: "64",
+    srcs: ["power_off_alarm.cpp"],
+    shared_libs: [
+        "libc",
+        "liblog",
+        "libcutils",
+    ],
+    sanitize: {
+        cfi: true,
+        integer_overflow: true,
+    },
+}
