@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: Apache-2.0
+
+cc_binary {
+    name: "imsdaemon",
+    vendor: true,
+    compile_multilib: "64",
+    srcs: ["main.cpp"],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+    shared_libs: [
+        "libbase",
+        "libbinder_ndk",
+        "libcutils",
+        "libhidlbase",
+        "liblog",
+        "libutils",
+        "//vendor/lenovo/sm8850-common:lib-imscommon",
+        "//vendor/lenovo/sm8850-common:vendor.qti.ims.factoryaidlservice-V1-ndk",
+    ],
+    sanitize: {
+        // Calls virtual methods across prebuilt lib-imscommon / lib-imsservice vtables.
+        cfi: false,
+        integer_overflow: true,
+    },
+}
