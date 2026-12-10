@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: Apache-2.0
+
+cc_binary {
+    name: "pm-proxy",
+    vendor: true,
+    compile_multilib: "64",
+    srcs: ["pm-proxy.c"],
+    shared_libs: [
+        "//vendor/lenovo/sm8850-common:libperipheral_client",
+        "libcutils",
+        "liblog",
+        "//vendor/lenovo/sm8850-common:libmdmdetect",
+    ],
+    sanitize: {
+        cfi: true,
+        misc_undefined: ["bounds"],
+    },
+}
