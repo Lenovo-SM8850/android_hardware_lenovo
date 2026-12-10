@@ -85,7 +85,7 @@ struct Usb : public BnUsb {
   // Variable to indicate presence or absence or contaminant
   bool mContaminantPresence;
   // Variable to indicate presence or absence of wakeup node
-  bool mIgnoreWakeup;
+  bool mIgnoreWakeup = false;
   // Configuration descriptor for MaxPower
   std::string mMaxPower;
   // Configuration descriptor for bmAttributes
@@ -95,15 +95,15 @@ struct Usb : public BnUsb {
   // Path to get the status of contaminant presence
   std::string mContaminantStatusPath;
   // USB bus reset recovery active
-  int usbResetRecov;
+  int usbResetRecov = 0;
   // USB data disabled
-  bool usbDataDisabled;
+  bool usbDataDisabled = false;
   // Limit power transfer
-  bool limitedPower;
+  bool limitedPower = false;
   // List of connected HID USB devices
   std::list<std::string> hidDevs;
   // USB power brick connection status
-  bool powerBrickConnected;
+  bool powerBrickConnected = false;
 
  private:
   std::thread mPoll;
