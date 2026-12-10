@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: Apache-2.0
+
+cc_binary {
+    name: "android.hardware.gatekeeper-service-spu-qti",
+    relative_install_path: "hw",
+    vendor: true,
+    compile_multilib: "64",
+    srcs: ["service.cpp"],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+    shared_libs: [
+        "//vendor/lenovo/sm8850-common:libspuqtigatekeeper",
+    ],
+    sanitize: {
+        cfi: true,
+        integer_overflow: true,
+    },
+}
