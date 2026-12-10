@@ -311,6 +311,17 @@ Usb::Usb(std::string deviceName, std::string gadgetName)
       mDevicePath(SOC_PATH + deviceName + "/"),
       mGadgetName(gadgetName) {}
 
+Usb::~Usb() {
+  if (mEventFd >= 0) {
+    eventfd_t val = 1;
+    eventfd_write(mEventFd, val);
+  }
+  if (mPoll.joinable()) {
+    mPoll.join();
+  }
+  mEventFd.reset();
+}
+
 static bool isConnectedToUsbPowerBrick() {
   std::string usbPsyTypePath = "/sys/class/power_supply/usb/type";
   std::string chargerType;
@@ -1115,9 +1126,8 @@ void Usb::uevent_work() {
     return;
   }
 
-  mEventFd = unique_fd(eventfd(0, 0));
-  if (mEventFd == -1) {
-    ALOGE("eventfd failed; errno=%d\n", errno);
+  if (mEventFd < 0) {
+    ALOGE("eventfd not initialized");
     return;
   }
 
@@ -1125,7 +1135,6 @@ void Usb::uevent_work() {
   ev.data.fd = mEventFd.get();
   if (epoll_ctl(epoll_fd, EPOLL_CTL_ADD, mEventFd, &ev) == -1) {
     ALOGE("epoll_ctl adding event_fd failed; errno=%d", errno);
-    mEventFd.reset();
     return;
   }
 
@@ -1153,7 +1162,6 @@ void Usb::uevent_work() {
   }
 
   ALOGI("exiting worker thread");
-  mEventFd.reset();
 }
 
 ScopedAStatus Usb::setCallback(const std::shared_ptr<IUsbCallback> &callback) {
@@ -1177,10 +1185,15 @@ ScopedAStatus Usb::setCallback(const std::shared_ptr<IUsbCallback> &callback) {
   // Kill the worker thread if the new callback is NULL.
   if (mCallback == NULL) {
     lock.unlock();
-    eventfd_t val = 1;
-    if (eventfd_write(mEventFd, val) == 0) {
+    if (mEventFd >= 0) {
+      eventfd_t val = 1;
+      if (eventfd_write(mEventFd, val) == 0 && mPoll.joinable()) {
+        mPoll.join();
+        ALOGI("worker thread destroyed");
+      }
+      mEventFd.reset();
+    } else if (mPoll.joinable()) {
       mPoll.join();
-      ALOGI("worker thread destroyed");
     }
     return ScopedAStatus::ok();
   }
@@ -1189,12 +1202,6 @@ ScopedAStatus Usb::setCallback(const std::shared_ptr<IUsbCallback> &callback) {
     ALOGE("worker thread still running; detaching...");
     mPoll.detach();
   }
-
-  /*
-   * Create a background thread if the old callback value is NULL
-   * and being updated with a new value.
-   */
-  mPoll = std::thread(&Usb::uevent_work, this);
 
   mIgnoreWakeup = checkUsbWakeupSupport();
   checkUsbInHostMode();
@@ -1221,6 +1228,18 @@ ScopedAStatus Usb::setCallback(const std::shared_ptr<IUsbCallback> &callback) {
   }
 
   ALOGI("Contamination presence path: %s", mContaminantStatusPath.c_str());
+
+  mEventFd = unique_fd(eventfd(0, 0));
+  if (mEventFd == -1) {
+    ALOGE("eventfd failed; errno=%d\n", errno);
+    return ScopedAStatus::ok();
+  }
+
+  /*
+   * Create a background thread if the old callback value is NULL
+   * and being updated with a new value.
+   */
+  mPoll = std::thread(&Usb::uevent_work, this);
 
   return ScopedAStatus::ok();
 }

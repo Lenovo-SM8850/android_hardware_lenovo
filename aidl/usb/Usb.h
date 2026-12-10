@@ -49,6 +49,7 @@ using ::ndk::ScopedAStatus;
 
 struct Usb : public BnUsb {
   Usb(std::string deviceName, std::string gadgetName);
+  ~Usb() override;
 
   ScopedAStatus enableContaminantPresenceDetection(
       const std::string& in_portName, bool in_enable,
