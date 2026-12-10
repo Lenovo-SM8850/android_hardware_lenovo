@@ -650,11 +650,16 @@ Status Usb::getPortStatusHelper(std::vector<PortStatus> &currentPortStatus,
 
       status.supportsEnableContaminantPresenceProtection = false;
       status.supportsEnableContaminantPresenceDetection = false;
+
+      if (portName != "port0") {  // moisture detection only on first port
+        status.supportedContaminantProtectionModes.push_back(
+            ContaminantProtectionMode::NONE);
+        status.contaminantProtectionStatus = ContaminantProtectionStatus::NONE;
+        continue;
+      }
+
       status.contaminantProtectionStatus =
           ContaminantProtectionStatus::FORCE_SINK;
-
-      if (portName != "port0")  // moisture detection only on first port
-        continue;
 
       std::string contaminantPresence;
 
