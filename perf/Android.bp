@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: Apache-2.0
+
+cc_library_shared {
+    name: "libq-perflog",
+    vendor: true,
+    compile_multilib: "64",
+    srcs: ["PerfLog.cpp"],
+    shared_libs: [
+        "libcutils",
+        "liblog",
+    ],
+    sanitize: {
+        cfi: true,
+    },
+}
