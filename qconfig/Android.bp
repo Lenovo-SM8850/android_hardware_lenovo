@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: Apache-2.0
+
+cc_binary {
+    name: "qconfigservice",
+    vendor: true,
+    relative_install_path: "hw",
+    compile_multilib: "64",
+    srcs: ["service.cpp"],
+    init_rc: ["qconfig.rc"],
+    vintf_fragments: ["vendor.qti.hardware.qconfig-service.xml"],
+    shared_libs: [
+        "libbase",
+        "libbinder_ndk",
+        "libjsoncpp",
+        "liblog",
+        "vendor.qti.hardware.qconfig-V1-ndk",
+    ],
+    sanitize: {
+        cfi: true,
+    },
+}
