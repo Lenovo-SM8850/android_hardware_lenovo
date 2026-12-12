@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: Apache-2.0
+
+cc_binary {
+    name: "dspservice",
+    vendor: true,
+    compile_multilib: "64",
+    srcs: ["service.cpp"],
+    init_rc: ["vendor.qti.hardware.dsp-service.rc"],
+    vintf_fragments: ["vendor.qti.hardware.dsp-service.xml"],
+    shared_libs: [
+        "android.hardware.common-V2-ndk",
+        "libavservices_minijail",
+        "libbase",
+        "libbinder_ndk",
+        "liblog",
+        "vendor.qti.hardware.dsp-V1-ndk",
+    ],
+    sanitize: {
+        cfi: true,
+    },
+}

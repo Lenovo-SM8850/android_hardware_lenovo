@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+
+service vendor.dspservice /vendor/bin/dspservice
+    class hal
+    user system
+    group system wakelock oem_2908
+    capabilities BLOCK_SUSPEND
+    interface aidl vendor.qti.hardware.dsp.IDspService/default
