@@ -84,3 +84,17 @@ cc_library_shared {
         cfi: true,
     },
 }
+
+cc_library_shared {
+    name: "libqcodec2_hooks",
+    vendor: true,
+    compile_multilib: "64",
+    srcs: ["ComponentObserver.cpp"],
+    shared_libs: [
+        "//vendor/lenovo/sm8850-common:libqcodec2_base",
+        "liblog",
+    ],
+    sanitize: {
+        cfi: true,
+    },
+}
