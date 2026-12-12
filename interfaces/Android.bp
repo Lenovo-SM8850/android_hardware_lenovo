@@ -169,3 +169,13 @@ cc_library_shared {
         cfi: true,
     },
 }
+
+genrule {
+    name: "vendor.qti.hardware.alarm-V1-java-source",
+    tools: ["aidl"],
+    srcs: ["alarm/vendor/qti/hardware/alarm/IAlarm.aidl"],
+    out: ["src/vendor/qti/hardware/alarm/IAlarm.java"],
+    cmd: "f=$(in); $(location aidl) --lang=java --structured --version=1 " +
+        "--hash=98d3fdcc5eae476e36d9932240c2f3c4fc6fc22f --stability=vintf " +
+        "-I$${f%/vendor/qti/hardware/alarm/*} -o $(genDir)/src $$f",
+}

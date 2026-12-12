@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: Apache-2.0
+
+android_app {
+    name: "PowerOffAlarm",
+    system_ext_specific: true,
+    certificate: "platform",
+    platform_apis: true,
+    srcs: [
+        "src/**/*.java",
+        ":vendor.qti.hardware.alarm-V1-java-source",
+    ],
+    dex_preopt: {
+        enabled: false,
+    },
+}
