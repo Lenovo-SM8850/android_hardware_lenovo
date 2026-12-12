@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: Apache-2.0
+
+cc_library_shared {
+    name: "libsystem_health_mon2",
+    vendor: true,
+    compile_multilib: "64",
+    srcs: ["SystemHealthMonitor.cpp"],
+    shared_libs: [
+        "libbinder_ndk",
+        "vendor.qti.syshealthmon-V1-ndk",
+    ],
+    sanitize: {
+        cfi: true,
+    },
+}
