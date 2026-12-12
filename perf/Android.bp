@@ -13,3 +13,20 @@ cc_library_shared {
         cfi: true,
     },
 }
+
+cc_library_shared {
+    name: "libperfioctl",
+    vendor: true,
+    compile_multilib: "64",
+    srcs: ["PerfIoctl.cpp"],
+    header_libs: ["qti_kernel_headers"],
+    shared_libs: [
+        "libdl",
+        "libdrm",
+        "liblog",
+        "libq-perflog",
+    ],
+    sanitize: {
+        cfi: true,
+    },
+}
