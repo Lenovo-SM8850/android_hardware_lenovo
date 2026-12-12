@@ -236,3 +236,57 @@ cc_library_shared {
         cfi: true,
     },
 }
+
+genrule {
+    name: "vendor.qti.hardware.dsp-V1-ndk-headers",
+    tools: ["aidl"],
+    srcs: ["dsp/**/*.aidl"],
+    out: [
+        "include/aidl/vendor/qti/hardware/dsp/BnDspManager.h",
+        "include/aidl/vendor/qti/hardware/dsp/BnDspService.h",
+        "include/aidl/vendor/qti/hardware/dsp/BpDspManager.h",
+        "include/aidl/vendor/qti/hardware/dsp/BpDspService.h",
+        "include/aidl/vendor/qti/hardware/dsp/DSPDomain.h",
+        "include/aidl/vendor/qti/hardware/dsp/DSPError.h",
+        "include/aidl/vendor/qti/hardware/dsp/FastrpcDev.h",
+        "include/aidl/vendor/qti/hardware/dsp/IDspManager.h",
+        "include/aidl/vendor/qti/hardware/dsp/IDspService.h",
+    ],
+    export_include_dirs: ["include"],
+    cmd: "set -e; for f in $(in); do case $$f in */vendor/qti/hardware/dsp/*.aidl) " +
+        "$(location aidl) --lang=ndk --structured --version=1 " +
+        "--hash=a39f16381aea2547ff29de3feb0918b2797d9af1 --stability=vintf --min_sdk_version=29 " +
+        "-I$${f%/vendor/qti/hardware/dsp/*} -h $(genDir)/include -o $(genDir)/src $$f;; esac; done",
+}
+
+genrule {
+    name: "vendor.qti.hardware.dsp-V1-ndk-source",
+    tools: ["aidl"],
+    srcs: ["dsp/**/*.aidl"],
+    out: [
+        "src/vendor/qti/hardware/dsp/DSPDomain.cpp",
+        "src/vendor/qti/hardware/dsp/DSPError.cpp",
+        "src/vendor/qti/hardware/dsp/FastrpcDev.cpp",
+        "src/vendor/qti/hardware/dsp/IDspManager.cpp",
+        "src/vendor/qti/hardware/dsp/IDspService.cpp",
+    ],
+    cmd: "set -e; for f in $(in); do case $$f in */vendor/qti/hardware/dsp/*.aidl) " +
+        "$(location aidl) --lang=ndk --structured --version=1 " +
+        "--hash=a39f16381aea2547ff29de3feb0918b2797d9af1 --stability=vintf --min_sdk_version=29 " +
+        "-I$${f%/vendor/qti/hardware/dsp/*} -h $(genDir)/include -o $(genDir)/src $$f;; esac; done",
+}
+
+cc_library_shared {
+    name: "vendor.qti.hardware.dsp-V1-ndk",
+    vendor: true,
+    compile_multilib: "64",
+    generated_sources: ["vendor.qti.hardware.dsp-V1-ndk-source"],
+    generated_headers: ["vendor.qti.hardware.dsp-V1-ndk-headers"],
+    export_generated_headers: ["vendor.qti.hardware.dsp-V1-ndk-headers"],
+    shared_libs: ["android.hardware.common-V2-ndk", "libbinder_ndk"],
+    export_shared_lib_headers: ["android.hardware.common-V2-ndk"],
+    cflags: ["-DBINDER_STABILITY_SUPPORT"],
+    sanitize: {
+        cfi: true,
+    },
+}
