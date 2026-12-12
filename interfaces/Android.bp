@@ -145,3 +145,27 @@ genrule {
         "--hash=98d3fdcc5eae476e36d9932240c2f3c4fc6fc22f --stability=vintf --min_sdk_version=29 " +
         "-I$${f%/vendor/qti/hardware/alarm/*} -h $(genDir)/include -o $(genDir)/src $$f",
 }
+
+genrule {
+    name: "vendor.qti.hardware.alarm-V1-ndk-source",
+    tools: ["aidl"],
+    srcs: ["alarm/vendor/qti/hardware/alarm/IAlarm.aidl"],
+    out: ["src/vendor/qti/hardware/alarm/IAlarm.cpp"],
+    cmd: "f=$(in); $(location aidl) --lang=ndk --structured --version=1 " +
+        "--hash=98d3fdcc5eae476e36d9932240c2f3c4fc6fc22f --stability=vintf --min_sdk_version=29 " +
+        "-I$${f%/vendor/qti/hardware/alarm/*} -h $(genDir)/include -o $(genDir)/src $$f",
+}
+
+cc_library_shared {
+    name: "vendor.qti.hardware.alarm-V1-ndk",
+    vendor: true,
+    compile_multilib: "64",
+    generated_sources: ["vendor.qti.hardware.alarm-V1-ndk-source"],
+    generated_headers: ["vendor.qti.hardware.alarm-V1-ndk-headers"],
+    export_generated_headers: ["vendor.qti.hardware.alarm-V1-ndk-headers"],
+    shared_libs: ["libbinder_ndk"],
+    cflags: ["-DBINDER_STABILITY_SUPPORT"],
+    sanitize: {
+        cfi: true,
+    },
+}
