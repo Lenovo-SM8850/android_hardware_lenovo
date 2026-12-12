@@ -333,3 +333,46 @@ cc_library_shared {
         cfi: true,
     },
 }
+
+genrule {
+    name: "vendor.qti.hardware.power.powermodule-V1-ndk-headers",
+    tools: ["aidl"],
+    srcs: ["powermodule/**/*.aidl"],
+    out: [
+        "include/aidl/vendor/qti/hardware/power/powermodule/BnPowerModule.h",
+        "include/aidl/vendor/qti/hardware/power/powermodule/BpPowerModule.h",
+        "include/aidl/vendor/qti/hardware/power/powermodule/IPowerModule.h",
+    ],
+    export_include_dirs: ["include"],
+    cmd: "set -e; for f in $(in); do case $$f in */vendor/qti/hardware/power/powermodule/*.aidl) " +
+        "$(location aidl) --lang=ndk --structured --version=1 " +
+        "--hash=b6252272745d044c3583b814f52d4d8f002c87cb --stability=vintf --min_sdk_version=29 " +
+        "-I$${f%/vendor/qti/hardware/power/powermodule/*} -h $(genDir)/include -o $(genDir)/src $$f;; esac; done",
+}
+
+genrule {
+    name: "vendor.qti.hardware.power.powermodule-V1-ndk-source",
+    tools: ["aidl"],
+    srcs: ["powermodule/**/*.aidl"],
+    out: [
+        "src/vendor/qti/hardware/power/powermodule/IPowerModule.cpp",
+    ],
+    cmd: "set -e; for f in $(in); do case $$f in */vendor/qti/hardware/power/powermodule/*.aidl) " +
+        "$(location aidl) --lang=ndk --structured --version=1 " +
+        "--hash=b6252272745d044c3583b814f52d4d8f002c87cb --stability=vintf --min_sdk_version=29 " +
+        "-I$${f%/vendor/qti/hardware/power/powermodule/*} -h $(genDir)/include -o $(genDir)/src $$f;; esac; done",
+}
+
+cc_library_shared {
+    name: "vendor.qti.hardware.power.powermodule-V1-ndk",
+    vendor: true,
+    compile_multilib: "64",
+    generated_sources: ["vendor.qti.hardware.power.powermodule-V1-ndk-source"],
+    generated_headers: ["vendor.qti.hardware.power.powermodule-V1-ndk-headers"],
+    export_generated_headers: ["vendor.qti.hardware.power.powermodule-V1-ndk-headers"],
+    shared_libs: ["libbinder_ndk"],
+    cflags: ["-DBINDER_STABILITY_SUPPORT"],
+    sanitize: {
+        cfi: true,
+    },
+}
