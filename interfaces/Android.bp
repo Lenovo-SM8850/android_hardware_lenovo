@@ -290,3 +290,46 @@ cc_library_shared {
         cfi: true,
     },
 }
+
+genrule {
+    name: "vendor.qti.syshealthmon-V1-ndk-headers",
+    tools: ["aidl"],
+    srcs: ["syshealthmon/**/*.aidl"],
+    out: [
+        "include/aidl/vendor/qti/syshealthmon/BnSysHealthMon.h",
+        "include/aidl/vendor/qti/syshealthmon/BpSysHealthMon.h",
+        "include/aidl/vendor/qti/syshealthmon/ISysHealthMon.h",
+    ],
+    export_include_dirs: ["include"],
+    cmd: "set -e; for f in $(in); do case $$f in */vendor/qti/syshealthmon/*.aidl) " +
+        "$(location aidl) --lang=ndk --structured --version=1 " +
+        "--hash=26fa92a4146b279be45ab4244dafccf0867abb4f --stability=vintf --min_sdk_version=29 " +
+        "-I$${f%/vendor/qti/syshealthmon/*} -h $(genDir)/include -o $(genDir)/src $$f;; esac; done",
+}
+
+genrule {
+    name: "vendor.qti.syshealthmon-V1-ndk-source",
+    tools: ["aidl"],
+    srcs: ["syshealthmon/**/*.aidl"],
+    out: [
+        "src/vendor/qti/syshealthmon/ISysHealthMon.cpp",
+    ],
+    cmd: "set -e; for f in $(in); do case $$f in */vendor/qti/syshealthmon/*.aidl) " +
+        "$(location aidl) --lang=ndk --structured --version=1 " +
+        "--hash=26fa92a4146b279be45ab4244dafccf0867abb4f --stability=vintf --min_sdk_version=29 " +
+        "-I$${f%/vendor/qti/syshealthmon/*} -h $(genDir)/include -o $(genDir)/src $$f;; esac; done",
+}
+
+cc_library_shared {
+    name: "vendor.qti.syshealthmon-V1-ndk",
+    vendor: true,
+    compile_multilib: "64",
+    generated_sources: ["vendor.qti.syshealthmon-V1-ndk-source"],
+    generated_headers: ["vendor.qti.syshealthmon-V1-ndk-headers"],
+    export_generated_headers: ["vendor.qti.syshealthmon-V1-ndk-headers"],
+    shared_libs: ["libbinder_ndk"],
+    cflags: ["-DBINDER_STABILITY_SUPPORT"],
+    sanitize: {
+        cfi: true,
+    },
+}
