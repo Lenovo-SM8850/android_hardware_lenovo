@@ -179,3 +179,60 @@ genrule {
         "--hash=98d3fdcc5eae476e36d9932240c2f3c4fc6fc22f --stability=vintf " +
         "-I$${f%/vendor/qti/hardware/alarm/*} -o $(genDir)/src $$f",
 }
+
+genrule {
+    name: "vendor.qti.hardware.qconfig-V1-ndk-headers",
+    tools: ["aidl"],
+    srcs: ["qconfig/**/*.aidl"],
+    out: [
+        "include/aidl/vendor/qti/hardware/qconfig/BnQConfig.h",
+        "include/aidl/vendor/qti/hardware/qconfig/BnQConfigListener.h",
+        "include/aidl/vendor/qti/hardware/qconfig/BpQConfig.h",
+        "include/aidl/vendor/qti/hardware/qconfig/BpQConfigListener.h",
+        "include/aidl/vendor/qti/hardware/qconfig/ChangedType.h",
+        "include/aidl/vendor/qti/hardware/qconfig/IQConfig.h",
+        "include/aidl/vendor/qti/hardware/qconfig/IQConfigListener.h",
+        "include/aidl/vendor/qti/hardware/qconfig/QConfigPresetIdResult.h",
+        "include/aidl/vendor/qti/hardware/qconfig/QConfigPresetParam.h",
+        "include/aidl/vendor/qti/hardware/qconfig/QConfigUserParam.h",
+        "include/aidl/vendor/qti/hardware/qconfig/Result.h",
+    ],
+    export_include_dirs: ["include"],
+    cmd: "set -e; for f in $(in); do case $$f in */vendor/qti/hardware/qconfig/*.aidl) " +
+        "$(location aidl) --lang=ndk --structured --version=1 " +
+        "--hash=5fd7a7ee2ec56f1617dd22038f7bb77ec3a85aed --stability=vintf --min_sdk_version=29 " +
+        "-I$${f%/vendor/qti/hardware/qconfig/*} -h $(genDir)/include -o $(genDir)/src $$f;; esac; done",
+}
+
+genrule {
+    name: "vendor.qti.hardware.qconfig-V1-ndk-source",
+    tools: ["aidl"],
+    srcs: ["qconfig/**/*.aidl"],
+    out: [
+        "src/vendor/qti/hardware/qconfig/ChangedType.cpp",
+        "src/vendor/qti/hardware/qconfig/IQConfig.cpp",
+        "src/vendor/qti/hardware/qconfig/IQConfigListener.cpp",
+        "src/vendor/qti/hardware/qconfig/QConfigPresetIdResult.cpp",
+        "src/vendor/qti/hardware/qconfig/QConfigPresetParam.cpp",
+        "src/vendor/qti/hardware/qconfig/QConfigUserParam.cpp",
+        "src/vendor/qti/hardware/qconfig/Result.cpp",
+    ],
+    cmd: "set -e; for f in $(in); do case $$f in */vendor/qti/hardware/qconfig/*.aidl) " +
+        "$(location aidl) --lang=ndk --structured --version=1 " +
+        "--hash=5fd7a7ee2ec56f1617dd22038f7bb77ec3a85aed --stability=vintf --min_sdk_version=29 " +
+        "-I$${f%/vendor/qti/hardware/qconfig/*} -h $(genDir)/include -o $(genDir)/src $$f;; esac; done",
+}
+
+cc_library_shared {
+    name: "vendor.qti.hardware.qconfig-V1-ndk",
+    vendor: true,
+    compile_multilib: "64",
+    generated_sources: ["vendor.qti.hardware.qconfig-V1-ndk-source"],
+    generated_headers: ["vendor.qti.hardware.qconfig-V1-ndk-headers"],
+    export_generated_headers: ["vendor.qti.hardware.qconfig-V1-ndk-headers"],
+    shared_libs: ["libbinder_ndk"],
+    cflags: ["-DBINDER_STABILITY_SUPPORT"],
+    sanitize: {
+        cfi: true,
+    },
+}
