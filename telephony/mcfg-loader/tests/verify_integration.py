@@ -53,7 +53,7 @@ def check_init():
 
 def check_vintf(version):
     manifest = core / "vendor.lenovo.mcfg-loader.xml"
-    matrix = core.parent / "vintf/device_framework_matrix.xml"
+    matrix = hardware / "vintf/device_framework_matrix.xml"
     for xml, expected in [(manifest, {"version": version, "fqname": "IMcfgLoader/default"}),
                           (matrix, {"version": version, "interface/name": "IMcfgLoader",
                                     "interface/instance": "default"})]:
@@ -66,7 +66,7 @@ def check_vintf(version):
 
 
 def check_policy():
-    policy = core.parent / "sepolicy/qti"
+    policy = hardware / "sepolicy/qti"
     shared = ["public/attributes", "public/service.te", "vendor/file.te", "vendor/property.te",
               "vendor/genfs_contexts"]
     qti = root / "device/qcom/sepolicy_vndr/sm8850"
@@ -147,10 +147,11 @@ root = args.android_source.resolve()
 scratch = args.scratch.resolve()
 tools = args.tools_dir.resolve()
 core = Path(__file__).resolve().parent.parent
-app = core.parent / "packages/McfgLoader"
-aidl = core.parent / "interfaces/mcfg"
+hardware = core.parents[1]
+app = hardware / "packages/McfgLoader"
+aidl = hardware / "interfaces/mcfg"
 name = "vendor.lenovo.hardware.mcfg"
-if scratch.is_relative_to(root) or scratch.is_relative_to(core.parent):
+if scratch.is_relative_to(root) or scratch.is_relative_to(hardware):
     parser.error("--scratch must be outside both source trees")
 scratch.mkdir(parents=True, exist_ok=True)
 out = Path(tempfile.mkdtemp(prefix="mcfg-integration-", dir=scratch))

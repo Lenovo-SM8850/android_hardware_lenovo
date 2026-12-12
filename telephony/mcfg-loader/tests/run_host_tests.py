@@ -21,6 +21,7 @@ args.android_source = args.android_source.resolve()
 if args.scratch == args.android_source or args.scratch.is_relative_to(args.android_source):
     parser.error("--scratch must be outside the Android source tree")
 core = Path(__file__).resolve().parent.parent
+hardware = core.parents[1]
 jsoncpp = args.android_source / "external/jsoncpp"
 args.scratch.mkdir(parents=True, exist_ok=True)
 with tempfile.TemporaryDirectory(prefix="mcfg-test-", dir=args.scratch) as directory:
@@ -104,6 +105,6 @@ with tempfile.TemporaryDirectory(prefix="mcfg-test-", dir=args.scratch) as direc
         print("PASS: parser parity, durable imported choice, aliases, mixed-carrier refusal and deletion", flush=True)
     classes = Path(directory) / "java"
     classes.mkdir()
-    gate = core.parent / "packages/McfgLoader/src/io/github/miner7222/mcfg/CoordinatorState.java"
+    gate = hardware / "packages/McfgLoader/src/io/github/miner7222/mcfg/CoordinatorState.java"
     subprocess.run(["javac", "-d", str(classes), str(gate), str(core / "tests/CoordinatorStateTest.java")], check=True)
     subprocess.run(["java", "-ea", "-cp", str(classes), "io.github.miner7222.mcfg.CoordinatorStateTest"], check=True)
