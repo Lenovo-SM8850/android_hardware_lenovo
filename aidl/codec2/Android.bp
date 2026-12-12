@@ -74,3 +74,13 @@ cc_binary {
         cfi: true,
     },
 }
+
+cc_library_shared {
+    name: "libqc2audio_platform",
+    vendor: true,
+    compile_multilib: "64",
+    srcs: ["AudioPlatform.cpp"],
+    sanitize: {
+        cfi: true,
+    },
+}
