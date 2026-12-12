@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: Apache-2.0
+
+android_app {
+    name: "TimeService",
+    vendor: true,
+    certificate: "platform",
+    sdk_version: "current",
+    min_sdk_version: "34",
+    target_sdk_version: "36",
+    srcs: ["src/**/*.java"],
+    dex_preopt: {
+        enabled: false,
+    },
+}
