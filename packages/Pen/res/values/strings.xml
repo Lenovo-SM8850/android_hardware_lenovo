@@ -33,4 +33,7 @@
     <string name="pen_haptic_level_4">Strong</string>
     <string name="pen_haptic_level_5">Strongest</string>
     <string name="pen_side_button_press">Press side button</string>
+    <string name="pen_tail_double_press">Double-press the tail button</string>
+    <string name="pen_tail_none">No app</string>
+    <string name="pen_tail_unavailable">App unavailable</string>
 </resources>

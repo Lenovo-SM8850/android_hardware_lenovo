@@ -48,6 +48,7 @@ class PenService : Service() {
     private val bluetoothManager by lazy { getSystemService(BluetoothManager::class.java) }
     private val notifications by lazy { getSystemService(NotificationManager::class.java) }
     private val powerManager by lazy { getSystemService(PowerManager::class.java) }
+    private val tail by lazy { PenTailButton(this, handler) { false } }
     private val cap by lazy { PenRefreshRateCap(this, handler) }
     private val gattSessions by lazy { PenGattSessions(this) }
     private val battery by lazy { PenBattery(this, handler, gattSessions) }
@@ -210,15 +211,22 @@ class PenService : Service() {
     private val deviceListener = object : InputManager.InputDeviceListener {
         override fun onInputDeviceAdded(deviceId: Int) = checkPenDevice()
         override fun onInputDeviceChanged(deviceId: Int) = checkPenDevice()
-        override fun onInputDeviceRemoved(deviceId: Int) = checkPenDevice()
+        override fun onInputDeviceRemoved(deviceId: Int) {
+            tail.cancel(deviceId)
+            checkPenDevice()
+        }
     }
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 Intent.ACTION_SCREEN_ON -> checkPenDevice()
-                Intent.ACTION_SCREEN_OFF -> endSession()
+                Intent.ACTION_SCREEN_OFF -> {
+                    tail.reset()
+                    endSession()
+                }
                 Intent.ACTION_USER_SWITCHED -> {
+                    tail.reset()
                     endSession()
                     PenSettings.migrate(this@PenService, ActivityManager.getCurrentUser())
                     updateEraser()
@@ -336,6 +344,8 @@ class PenService : Service() {
             val device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
             intent.getParcelableExtra(Intent.EXTRA_RESULT_RECEIVER, ResultReceiver::class.java)
                 ?.send(pairedProduct(device), null)
+        } else if (intent?.action == ACTION_TAIL_BUTTON) {
+            tail.report(intent)
         } else if (intent?.action == ACTION_LINK_NOTICE) {
             // The HID report can precede the actual disconnect callback.
             checkPenDevice()
@@ -487,6 +497,8 @@ class PenService : Service() {
                 override fun onInputEvent(event: InputEvent) {
                     try {
                         if (event is MotionEvent) {
+                            if (event.isFromSource(InputDevice.SOURCE_STYLUS) &&
+                                event.device?.name == inputName) tail.motion(event)
                             haptics.motion(event)
                             if (inputName.isNotEmpty() && event.device?.name == inputName &&
                                 event.isFromSource(InputDevice.SOURCE_STYLUS) &&
@@ -816,6 +828,7 @@ class PenService : Service() {
 
     override fun onDestroy() {
         destroyed = true
+        tail.reset()
         if (penTypes.containsKey(0x17ef to 0x622e)) {
             contentResolver.unregisterContentObserver(eraserObserver)
         }
@@ -899,6 +912,7 @@ class PenService : Service() {
         private const val LEGACY_CHANNEL = "LenovoPen"
         private const val NOTIFICATION_ID = 1000
         internal const val ACTION_QUERY_MODEL = "io.github.miner7222.pen.QUERY_MODEL"
+        internal const val ACTION_TAIL_BUTTON = "io.github.miner7222.pen.TAIL_BUTTON"
         internal const val ACTION_LINK_NOTICE = "io.github.miner7222.pen.LINK_NOTICE"
         private const val ACTION_PAIR = "io.github.miner7222.pen.PAIR"
         // Product names the pens advertise over Bluetooth.

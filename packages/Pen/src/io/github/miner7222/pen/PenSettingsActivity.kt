@@ -2,12 +2,15 @@
 package io.github.miner7222.pen
 
 import android.bluetooth.BluetoothDevice
+import android.content.ComponentName
 import android.content.Intent
+import android.os.AsyncTask
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.ResultReceiver
 import android.os.UserHandle
+import androidx.preference.ListPreference
 import androidx.preference.PreferenceCategory
 import androidx.preference.SwitchPreferenceCompat
 import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity
@@ -86,6 +89,49 @@ class PenSettingsFragment : SettingsBasePreferenceFragment() {
             } else {
                 toggle(PenSettings.ERASER, R.string.pen_double_press)
             })
+            if (pro) addTailShortcut(buttons)
+        }
+    }
+
+    private fun addTailShortcut(buttons: PreferenceCategory) {
+        val context = requireContext()
+        val owner = user
+        val picker = ListPreference(context).apply {
+            key = PenSettings.TAIL_APP
+            isPersistent = false
+            setTitle(R.string.pen_tail_double_press)
+            isEnabled = false
+        }
+        buttons.addPreference(picker)
+        val pm = context.packageManager
+        AsyncTask.execute {
+            val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            val choices = pm.queryIntentActivities(launcher, 0)
+                .filter { it.activityInfo.exported && it.activityInfo.permission == null }
+                .map {
+                    val info = it.activityInfo
+                    ComponentName(info.packageName, info.name).flattenToString() to
+                        it.loadLabel(pm).toString()
+                }.distinctBy { it.first }.sortedBy { it.second.lowercase() }
+            Handler(Looper.getMainLooper()).post {
+                if (!isResumed || picker.parent !== buttons || buttons.parent !== preferenceScreen) {
+                    return@post
+                }
+                val none = getString(R.string.pen_tail_none)
+                val counts = choices.groupingBy { it.second }.eachCount()
+                picker.entries = (listOf(none) + choices.map { (id, label) ->
+                    if (counts[label] == 1) label else "$label (${id.substringBefore('/')})"
+                }).toTypedArray()
+                picker.entryValues = (listOf("") + choices.map { it.first }).toTypedArray()
+                picker.value = PenSettings.tailApp(context, owner).orEmpty()
+                picker.summaryProvider = androidx.preference.Preference.SummaryProvider<ListPreference> {
+                    it.entry ?: context.getString(R.string.pen_tail_unavailable)
+                }
+                picker.setOnPreferenceChangeListener { _, value ->
+                    PenSettings.setTailApp(context, owner, value as String)
+                }
+                picker.isEnabled = true
+            }
         }
     }
 

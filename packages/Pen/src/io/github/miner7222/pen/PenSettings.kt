@@ -8,6 +8,7 @@ import android.provider.Settings
 // Per-user pen preferences. Stock stores these in Global; our keys stay in Secure.
 internal object PenSettings {
     const val REFRESH_RATE_LIMIT = "pen_refresh_rate_limit"
+    const val TAIL_APP = "pen_tail_double_press_app"
     const val ERASER = "pen_eraser_enabled"
     const val WRITING_HAPTICS = "pen_writing_haptics_enabled"
     const val HAPTIC_LEVEL = "pen_writing_haptics_level"
@@ -20,6 +21,12 @@ internal object PenSettings {
             ?.takeIf { it.isFinite() && it > 0f }
 
     fun user() = ActivityManager.getCurrentUser()
+
+    fun tailApp(context: Context, user: Int): String? =
+        Settings.Secure.getStringForUser(context.contentResolver, TAIL_APP, user)
+
+    fun setTailApp(context: Context, user: Int, component: String) =
+        Settings.Secure.putStringForUser(context.contentResolver, TAIL_APP, component, user)
 
     fun eraserEnabled(context: Context, user: Int = user()) =
         getInt(context, ERASER, 1, user) != 0

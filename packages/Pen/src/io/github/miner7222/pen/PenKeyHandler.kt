@@ -5,10 +5,12 @@ package io.github.miner7222.pen
 
 import android.app.ActivityManager
 import android.app.ActivityTaskManager
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.hardware.input.InputManager
 import android.os.Handler
+import android.os.PowerManager
 import android.os.UserHandle
 import android.provider.Settings
 import android.util.Log
@@ -41,6 +43,7 @@ class PenKeyHandler(private val context: Context) : DeviceKeyHandler {
                 KeyEvent.KEYCODE_MACRO_1 -> 601
                 KeyEvent.KEYCODE_F13 -> 610
                 KeyEvent.KEYCODE_F14 -> 611
+                KeyEvent.KEYCODE_F15 -> 623
                 KeyEvent.KEYCODE_PASTE -> 612
                 KeyEvent.KEYCODE_COPY -> 613
                 KeyEvent.KEYCODE_F16 -> 616
@@ -87,7 +90,22 @@ class PenKeyHandler(private val context: Context) : DeviceKeyHandler {
             if (event.isCanceled || Settings.Secure.getIntForUser(context.contentResolver,
                     Settings.Secure.STYLUS_BUTTONS_ENABLED, 1, user) == 0) return
             if (button == 601 && !PenSettings.eraserEnabled(context, user)) return
+            if (button == 623 || button == 624) {
+                val app = PenSettings.tailApp(context, user)
+                if (!app.isNullOrEmpty() && context.getSystemService(PowerManager::class.java).isInteractive &&
+                    !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
+                    context.startServiceAsUser(Intent(PenService.ACTION_TAIL_BUTTON)
+                        .setClassName("io.github.miner7222.pen", "io.github.miner7222.pen.PenService")
+                        .putExtra(Intent.EXTRA_USER_HANDLE, user)
+                        .putExtra("device", event.deviceId)
+                        .putExtra("time", event.eventTime)
+                        .putExtra("press", button == 623)
+                        .putExtra("target", app), UserHandle.SYSTEM)
+                    return
+                }
+            }
             when {
+                button == 623 -> KeyEvent.KEYCODE_STYLUS_BUTTON_TAIL
                 button == 612 && !usesPenSlides() -> KeyEvent.KEYCODE_PASTE
                 button == 613 && !usesPenSlides() -> KeyEvent.KEYCODE_COPY
                 else -> button
