@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
+<resources>
+    <style name="ThemeOverlay.VideoMotion" parent="">
+        <item name="windowActionBar">false</item>
+    </style>
+</resources>
