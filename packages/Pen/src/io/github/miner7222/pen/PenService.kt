@@ -324,7 +324,10 @@ class PenService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_PAIR) {
+        if (intent?.action == ACTION_LINK_NOTICE) {
+            // The HID report can precede the actual disconnect callback.
+            checkPenDevice()
+        } else if (intent?.action == ACTION_PAIR) {
             val info = pen
             val address = intent.identifier
             if (info != null && address != null && info.address == address && canOfferPairing(info)) {
@@ -859,6 +862,7 @@ class PenService : Service() {
         private const val CHANNEL = "LenovoPenAlerts"
         private const val LEGACY_CHANNEL = "LenovoPen"
         private const val NOTIFICATION_ID = 1000
+        internal const val ACTION_LINK_NOTICE = "io.github.miner7222.pen.LINK_NOTICE"
         private const val ACTION_PAIR = "io.github.miner7222.pen.PAIR"
         // Product names the pens advertise over Bluetooth.
         private val PEN_NAMES = mapOf(
