@@ -28,6 +28,8 @@ import android.view.Display;
 
 import com.android.internal.display.BrightnessSynchronizer;
 
+import io.github.miner7222.dolbyvision.core.R;
+
 // Feeds panel brightness to the Dolby Vision daemon during playback.
 public class DolbyVisionService extends Service {
     static final String TAG = "DolbyVision";

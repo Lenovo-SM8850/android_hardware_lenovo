@@ -18,6 +18,8 @@ import android.os.UserHandle;
 import android.provider.Settings;
 import android.util.Log;
 
+import io.github.miner7222.dolbyvision.core.R;
+
 import java.util.Collection;
 
 // Owns a temporary playback color mode, with durable recovery for its original user.
