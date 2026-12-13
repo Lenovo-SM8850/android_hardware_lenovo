@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: Apache-2.0
+
+cc_library_shared {
+    name: "libqpt",
+    vendor: true,
+    compile_multilib: "64",
+    srcs: ["Qpt.cpp"],
+    version_script: "libqpt.map.txt",
+    header_libs: ["libbase_headers"],
+    shared_libs: ["liblog"],
+    sanitize: {
+        cfi: true,
+    },
+}

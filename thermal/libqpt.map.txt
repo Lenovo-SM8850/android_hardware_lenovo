@@ -1,0 +1,25 @@
+{
+    global:
+        dump_telemetry_data;
+        get_available_qpt_names;
+        get_average_power_uw;
+        get_delta_energy_uj;
+        get_percent_average_power;
+        get_percent_delta_energy;
+        get_raw_average_power_uw;
+        get_root_name;
+        get_total_energy_uj;
+        set_filter_qpt_names;
+        set_sampling_rate;
+        sysfs_create;
+        sysfs_destroy;
+        sysfs_energy_uj_get;
+        sysfs_for_each;
+        sysfs_get_available_qpt_names;
+        sysfs_power_uw_get;
+        telemetry_create;
+        telemetry_destroy;
+        __cfi_check;
+    local:
+        *;
+};
