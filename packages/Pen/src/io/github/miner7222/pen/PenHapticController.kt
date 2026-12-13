@@ -37,7 +37,8 @@ internal class PenHapticController(private val context: Context, private val han
     private var hoverArmed = false
     private var hoverEligible = false
     // Stock defers the TP haptics state while the pen is on the panel.
-    private var touching = false
+    private val touching get() = contactDevice != -1
+    private var hoverDevice = -1
     private var pendingTp: Boolean? = null
     private var user = ActivityManager.getCurrentUser()
     private var devices = emptyList<InputDevice>()
@@ -67,11 +68,14 @@ internal class PenHapticController(private val context: Context, private val han
     }
 
     fun updateDevices(input: List<InputDevice>, connectedHid: Set<String>) {
-        if (devices.any { old -> input.none { it.id == old.id } }) stop("input removed")
+        if ((touching && input.none { it.id == contactDevice }) ||
+            (hoverDevice != -1 && input.none { it.id == hoverDevice })) {
+            stop("panel removed")
+            endTouch()
+        }
         devices = input
         hid = connectedHid.toSet()
         disconnected.removeAll(hid)
-        if (pointer != -1 && input.none { it.id == contactDevice }) stop("input removed")
         refresh(true)
     }
 
@@ -94,6 +98,7 @@ internal class PenHapticController(private val context: Context, private val han
             catch (_: RuntimeException) { false }) {
             identities.edit().remove(address).apply()
         }
+        if (!connected && trustedAddress == address) clearIdentity()
         if (!connected && selected == address) suspend("HID/bond disconnected")
         refresh(true)
     }
@@ -157,16 +162,18 @@ internal class PenHapticController(private val context: Context, private val han
         // Cleanup precedes source/tool filters: CANCEL need not retain stylus metadata.
         when (event.actionMasked) {
             MotionEvent.ACTION_CANCEL -> {
+                if (event.deviceId != contactDevice && event.deviceId != hoverDevice) return
                 stop("cancel")
-                hoverEligible = false
                 endTouch()
                 return
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
                 val ours = event.deviceId == contactDevice &&
                     event.getPointerId(event.actionIndex) == pointer
-                if (ours) stop("up")
-                if (ours || event.actionMasked == MotionEvent.ACTION_UP) endTouch()
+                if (ours) {
+                    stop("up")
+                    endTouch()
+                }
                 return
             }
             MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> {
@@ -185,7 +192,8 @@ internal class PenHapticController(private val context: Context, private val han
         val tool = event.getToolType(event.actionIndex)
         if (tool != MotionEvent.TOOL_TYPE_STYLUS && tool != MotionEvent.TOOL_TYPE_ERASER) return
         // Stock marks the panel as touched before checking whether haptics apply.
-        touching = true
+        pointer = event.getPointerId(event.actionIndex)
+        contactDevice = event.deviceId
         // A fresh eligible contact may recover a timed-out client, never a MOVE/finger.
         refresh(true)
         if (!active || !hapticAppMatch()) {
@@ -194,8 +202,7 @@ internal class PenHapticController(private val context: Context, private val han
         }
         if (!hoverArmed) stop("new contact")
         hoverArmed = false
-        pointer = event.getPointerId(event.actionIndex)
-        contactDevice = event.deviceId
+        hoverDevice = -1
         stroke++
         if (DEBUG) Log.d(TAG, "down user=$user display=${event.displayId} stroke=$stroke tool=$tool VID=17ef PID=622e")
         session?.contact(PenHapticProtocol.contact(effectiveTool(event), hapticLevel()))
@@ -209,6 +216,7 @@ internal class PenHapticController(private val context: Context, private val han
         if (tool != MotionEvent.TOOL_TYPE_STYLUS && tool != MotionEvent.TOOL_TYPE_ERASER) return
         if (event.actionMasked == MotionEvent.ACTION_HOVER_ENTER) {
             refresh(true)
+            hoverDevice = event.deviceId
             hoverEligible = active && hapticAppMatch()
         }
         val distance = event.getAxisValue(MotionEvent.AXIS_DISTANCE, event.actionIndex)
@@ -225,10 +233,9 @@ internal class PenHapticController(private val context: Context, private val han
     }
 
     private fun hoverExit(event: MotionEvent) {
-        if (hoverArmed && event.displayId == Display.DEFAULT_DISPLAY &&
-            event.device?.name == inputName && event.isFromSource(InputDevice.SOURCE_STYLUS)) {
-            disarmHover()
-        }
+        if (event.deviceId != hoverDevice) return
+        disarmHover()
+        hoverDevice = -1
         hoverEligible = false
     }
 
@@ -240,7 +247,8 @@ internal class PenHapticController(private val context: Context, private val han
 
     private fun endTouch() {
         if (!touching && pendingTp == null) return
-        touching = false
+        pointer = -1
+        contactDevice = -1
         val pending = pendingTp ?: return
         pendingTp = null
         tp.request(pending)
@@ -266,7 +274,8 @@ internal class PenHapticController(private val context: Context, private val han
         val hapticPackages = context.resources.getStringArray(R.array.config_penHapticPackages)
         if (hapticPackages.isEmpty()) return false
         val pkg = try {
-            ActivityTaskManager.getInstance().getTasks(1).firstOrNull()?.topActivity?.packageName
+            ActivityTaskManager.getInstance().getTasks(1, false, false, Display.DEFAULT_DISPLAY)
+                .firstOrNull()?.topActivity?.packageName
         } catch (e: RuntimeException) {
             Log.w(TAG, "Cannot read the foreground app for pen haptics", e)
             null
@@ -276,8 +285,8 @@ internal class PenHapticController(private val context: Context, private val han
 
     private fun stop(reason: String) {
         stroke++
-        pointer = -1
-        contactDevice = -1
+        hoverDevice = -1
+        hoverEligible = false
         hoverArmed = false
         session?.contact(null)
         if (DEBUG) Log.d(TAG, "stop reason=$reason stroke=$stroke user=$user")
@@ -286,18 +295,29 @@ internal class PenHapticController(private val context: Context, private val han
     fun suspend(reason: String) {
         if (!supported) return
         stop(reason)
-        hoverEligible = false
+        pointer = -1
+        contactDevice = -1
         active = false
         session?.hapticInterest(true, false)
         requestTp(false)
     }
 
-    fun userSwitched() {
-        suspend("user switch")
+    private fun clearIdentity() {
         trustedAddress = null
         trustedPro2 = false
         touchIdentitySeen = false
         trustedFullIdentity = false
+    }
+
+    fun bluetoothOff() {
+        suspend("Bluetooth off")
+        clearIdentity()
+        hid = emptySet()
+    }
+
+    fun userSwitched() {
+        suspend("user switch")
+        clearIdentity()
         user = ActivityManager.getCurrentUser()
     }
 

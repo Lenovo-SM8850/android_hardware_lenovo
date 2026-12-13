@@ -162,5 +162,8 @@
         <item>com.lloo.w.painting</item>
         <item>com.painting.draw</item>
         <item>com.google.android.apps.docs</item>
+        <item>com.lenovo.office</item>
+        <item>com.goodnotesapp</item>
+        <item>com.goodnotes.android.app</item>
     </string-array>
 </resources>

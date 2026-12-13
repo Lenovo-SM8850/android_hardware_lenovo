@@ -249,7 +249,7 @@ class PenService : Service() {
                 }
                 android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED -> {
                     if (bluetoothManager.adapter?.isEnabled != true) {
-                        haptics.suspend("Bluetooth off")
+                        haptics.bluetoothOff()
                         connectedHidAddresses.clear()
                         stopReconnects()
                         if (pairing) finishPairing(R.string.pen_bluetooth_off) else stopPairing()
