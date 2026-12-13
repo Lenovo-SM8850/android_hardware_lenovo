@@ -1,0 +1,14 @@
+{
+    global:
+        oem_free_policy;
+        oem_get_policy;
+        oem_monitor_policy_file;
+        oem_register_policy_update_callback;
+        oem_scenario_support;
+        oem_start_scenario;
+        oem_stop_scenario;
+        parsePolicyFile;
+        __cfi_check;
+    local:
+        *;
+};

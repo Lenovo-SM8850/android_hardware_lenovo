@@ -30,3 +30,15 @@ cc_library_shared {
         cfi: true,
     },
 }
+
+cc_library_shared {
+    name: "libqape_oem_ext",
+    vendor: true,
+    compile_multilib: "64",
+    srcs: ["Qape.cpp"],
+    version_script: "libqape_oem_ext.map.txt",
+    shared_libs: ["libxml2"],
+    sanitize: {
+        cfi: true,
+    },
+}
