@@ -26,3 +26,20 @@ cc_binary {
         integer_overflow: true,
     },
 }
+
+cc_library_shared {
+    name: "libSurfaceUtil_jni",
+    system_ext_specific: true,
+    compile_multilib: "64",
+    srcs: ["SurfaceUtil.cpp"],
+    header_libs: ["jni_headers"],
+    shared_libs: [
+        "libandroid_runtime",
+        "libgui",
+        "libutils",
+    ],
+    cflags: ["-Wall", "-Werror"],
+    sanitize: {
+        cfi: true,
+    },
+}
