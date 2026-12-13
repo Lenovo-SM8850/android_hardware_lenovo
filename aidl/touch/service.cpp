@@ -12,22 +12,27 @@
 #include <cstdlib>
 #include <string>
 
+#ifdef ENABLE_HTPR
 #include "HighTouchPollingRate.h"
+#endif
 #include "TouchPolicy.h"
 
 using aidl::vendor::lenovo::hardware::touchpolicy::TouchPolicy;
-using aidl::vendor::lineage::touch::HighTouchPollingRate;
 
 int main() {
     ABinderProcess_setThreadPoolMaxThreadCount(0);
+#ifdef ENABLE_HTPR
+    using aidl::vendor::lineage::touch::HighTouchPollingRate;
     const auto polling = ndk::SharedRefBase::make<HighTouchPollingRate>();
     const std::string pollingInstance = std::string(HighTouchPollingRate::descriptor) + "/default";
-    binder_status_t status =
+    const binder_status_t pollingStatus =
             AServiceManager_addService(polling->asBinder().get(), pollingInstance.c_str());
-    CHECK_EQ(status, STATUS_OK) << "Failed to register " << pollingInstance;
+    CHECK_EQ(pollingStatus, STATUS_OK) << "Failed to register " << pollingInstance;
+#endif
     const auto policy = ndk::SharedRefBase::make<TouchPolicy>();
     const std::string policyInstance = std::string(TouchPolicy::descriptor) + "/default";
-    status = AServiceManager_addService(policy->asBinder().get(), policyInstance.c_str());
+    const binder_status_t status =
+            AServiceManager_addService(policy->asBinder().get(), policyInstance.c_str());
     CHECK_EQ(status, STATUS_OK) << "Failed to register " << policyInstance;
     ABinderProcess_joinThreadPool();
     return EXIT_FAILURE;
