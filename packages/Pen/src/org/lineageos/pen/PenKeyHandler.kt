@@ -21,6 +21,9 @@ import com.android.internal.os.DeviceKeyHandler
 
 class PenKeyHandler(private val context: Context) : DeviceKeyHandler {
     private val handler = Handler(context.mainLooper)
+    // Injection replaces the device ID. Match the original UP before sending a fallback.
+    private data class Release(val code: Int, val scan: Int, val down: Long, val time: Long)
+    private val releases = LinkedHashSet<Release>()
     private val active = mutableMapOf<Pair<Int, Int>, Int>()
 
     override fun handleKeyEvent(event: KeyEvent): KeyEvent? {
@@ -89,6 +92,10 @@ class PenKeyHandler(private val context: Context) : DeviceKeyHandler {
             val user = ActivityManager.getCurrentUser()
             if (event.isCanceled || Settings.Secure.getIntForUser(context.contentResolver,
                     Settings.Secure.STYLUS_BUTTONS_ENABLED, 1, user) == 0) return
+            val session = Settings.Secure.getStringForUser(
+                context.contentResolver, "touch_policy_session", user)
+            if (!session.isNullOrEmpty() && Settings.Secure.getIntForUser(
+                    context.contentResolver, "game_pen_input", 0, user) != 1) return
             if (button == 601 && !PenSettings.eraserEnabled(context, user)) return
             if (button == 623 || button == 624) {
                 val app = PenSettings.tailApp(context, user)
@@ -117,10 +124,47 @@ class PenKeyHandler(private val context: Context) : DeviceKeyHandler {
             event.source.takeIf { it != InputDevice.SOURCE_UNKNOWN } ?: InputDevice.SOURCE_KEYBOARD,
         )
         val input = context.getSystemService(InputManager::class.java)
+        val release = if (!down && !key.isCanceled && target in 601..603) {
+            Release(target, key.scanCode, key.downTime, key.eventTime)
+        } else null
+        if (release != null) synchronized(releases) {
+            if (releases.size >= 16) releases.remove(releases.first())
+            releases.add(release)
+        }
         if (input.injectInputEvent(key, InputManager.INJECT_INPUT_EVENT_MODE_ASYNC)) {
             if (down) active[id] = target
         } else {
+            if (release != null) synchronized(releases) { releases.remove(release) }
             Log.w(TAG, "Cannot inject pen button $button")
+        }
+    }
+
+    override fun onUnhandledKeyUp(event: KeyEvent, windowOwnerUid: Int) {
+        val code = event.keyCode
+        if (code !in 601..603 || event.isCanceled) return
+        val release = Release(code, event.scanCode, event.downTime, event.eventTime)
+        if (!synchronized(releases) { releases.remove(release) }) return
+        handler.post {
+            try {
+                val user = UserHandle.getUserId(windowOwnerUid)
+                if (user != ActivityManager.getCurrentUser()) return@post
+                val pkg = context.packageManager.getPackagesForUid(windowOwnerUid)
+                    ?.singleOrNull() ?: return@post
+                val intent = Intent("lenovo.intent.action.INPUT_DEVICE_CLICK_STATE_CHANGED")
+                    .setPackage(pkg)
+                    .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+                    .putExtra("lenovo.intent.extra.DEVICE_TYPE", 0)
+                    .putExtra("lenovo.intent.extra.LENOVO_DEVICE", true)
+                    .putExtra("remote_state", 0)
+                    .putExtra("lenovo.intent.extra.DEVICE_KEYTIMES_STATE",
+                        if (code == 603) 0 else code - 600)
+                    .putExtra("lenovo.intent.extra.LENOVO_LONGLICK_STATE", code == 603)
+                    .putExtra("lenovo.intent.extra.LENOVO_KEY_TYPE", 0)
+                    .putExtra("lenovo.intent.extra.LENOVO_WAKEUP", false)
+                context.sendBroadcastAsUser(intent, UserHandle.of(user))
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "Cannot deliver unhandled pen click", e)
+            }
         }
     }
 
