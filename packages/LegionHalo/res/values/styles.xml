@@ -3,6 +3,7 @@
 <resources>
     <!-- Applied on top of the activity theme so every dialog of this app uses the same theme. -->
     <style name="ThemeOverlay.Halo" parent="">
+        <item name="windowActionBar">false</item>
         <item name="alertDialogTheme">@style/Theme.Halo.AlertDialog</item>
     </style>
 

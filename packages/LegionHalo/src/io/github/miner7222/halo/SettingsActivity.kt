@@ -3,6 +3,7 @@
 package io.github.miner7222.halo
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.content.res.Resources
 import android.database.ContentObserver
 import android.graphics.Canvas
@@ -26,6 +27,7 @@ import androidx.preference.SwitchPreferenceCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity
 import com.android.settingslib.widget.FooterPreference
+import com.android.settingslib.widget.IllustrationPreference
 import com.android.settingslib.widget.MainSwitchPreference
 import com.android.settingslib.widget.SettingsBasePreferenceFragment
 import com.android.settingslib.widget.SliderPreference
@@ -36,6 +38,7 @@ import io.github.miner7222.settings.ContentWidth
 class SettingsActivity : CollapsingToolbarBaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        setTitle(R.string.app_name)
         ContentWidth.alignTitle(this, expandInLandscape = savedInstanceState == null)
         val frame = com.android.settingslib.collapsingtoolbar.R.id.content_frame
         if (supportFragmentManager.findFragmentById(frame) == null) {
@@ -74,6 +77,20 @@ class SettingsFragment : SettingsBasePreferenceFragment() {
         val context = requireContext()
         val screen = preferenceManager.createPreferenceScreen(context)
         preferenceScreen = screen
+        screen.addPreference(IllustrationPreference(context).apply {
+            isSelectable = false
+            setLottieAnimationResId(R.raw.legion_halo)
+            setContentDescription(R.string.settings_summary)
+            if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+                // The invisible tablet background still reserves space above the switch.
+                setOnBindListener { view ->
+                    val frame = view.parent as? View ?: return@setOnBindListener
+                    frame.layoutParams = frame.layoutParams.apply {
+                        height = minOf(view.maxHeight, view.resources.displayMetrics.heightPixels / 3)
+                    }
+                }
+            }
+        })
         screen.addPreference(MainSwitchPreference(context).apply {
             key = KEY_ENABLED
             setTitle(R.string.enabled)
