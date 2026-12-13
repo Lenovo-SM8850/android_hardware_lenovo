@@ -35,6 +35,14 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </receiver>
+        <receiver
+            android:exported="true"
+            android:name=".PenButtonLabelReceiver"
+            android:permission="android.permission.WRITE_SECURE_SETTINGS">
+            <intent-filter>
+                <action android:name="com.android.settings.action.STYLUS_BUTTON_LABEL" />
+            </intent-filter>
+        </receiver>
         <service
             android:exported="false"
             android:name=".PenService"

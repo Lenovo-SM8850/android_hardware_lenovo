@@ -32,4 +32,5 @@
     <string name="pen_haptic_level_3">Medium</string>
     <string name="pen_haptic_level_4">Strong</string>
     <string name="pen_haptic_level_5">Strongest</string>
+    <string name="pen_side_button_press">Press side button</string>
 </resources>
