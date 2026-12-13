@@ -378,6 +378,8 @@ class PenService : Service() {
                 }
                 BluetoothProfile.STATE_DISCONNECTED -> {
                     if (reconnectTimeouts.containsKey(address)) return
+                    // A touch must not enable a disabled HID profile.
+                    if (host.getConnectionPolicy(device) != BluetoothProfile.CONNECTION_POLICY_ALLOWED) return
                     connectedHidAddresses.remove(address)
                     val timeout = Runnable {
                         try {
