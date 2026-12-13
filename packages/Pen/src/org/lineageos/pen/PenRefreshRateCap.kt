@@ -49,7 +49,7 @@ internal class PenRefreshRateCap(private val context: Context, private val handl
         if (!observing) {
             context.contentResolver.registerContentObserver(
                 Settings.Secure.getUriFor(PenSettings.REFRESH_RATE_LIMIT), false, observer, UserHandle.USER_ALL)
-            for (key in listOf("touch_policy_session", "game_pen_input")) {
+            for (key in listOf("touch_policy_session", "game_pen_input", POLLING_RESTORE)) {
                 context.contentResolver.registerContentObserver(
                     Settings.Secure.getUriFor(key), false, observer, UserHandle.USER_ALL)
             }
@@ -120,12 +120,12 @@ internal class PenRefreshRateCap(private val context: Context, private val handl
     private fun limitEnabled() = Settings.Secure.getIntForUser(context.contentResolver,
         PenSettings.REFRESH_RATE_LIMIT, 1, ActivityManager.getCurrentUser()) != 0 && !gameBlocksPen()
 
-    private fun gameBlocksPen(): Boolean {
+    fun gameBlocksPen(): Boolean {
         val currentUser = ActivityManager.getCurrentUser()
         return !Settings.Secure.getStringForUser(context.contentResolver,
             "touch_policy_session", currentUser).isNullOrEmpty() &&
             Settings.Secure.getIntForUser(context.contentResolver,
-                "game_pen_input", 0, currentUser) == 0
+                "game_pen_input", 0, currentUser) != 1
     }
 
     private fun requestRefreshRate(value: Float, force: Boolean = false) {
@@ -180,12 +180,14 @@ internal class PenRefreshRateCap(private val context: Context, private val handl
         }
     }
 
+    private fun touchOwnsPolling(userId: Int) = Settings.Secure.getIntForUser(
+        context.contentResolver, POLLING_RESTORE, -1, userId) >= 0
+
     private fun applyPolling() {
         if (!hasHighPolling) return
         try {
-            if (gameBlocksPen()) {
-                // Touch policy owns the firmware mode while a game blocks pen input.
-                // Do not restore this journal over its high-reporting request.
+            if (gameBlocksPen() || touchOwnsPolling(user)) {
+                // Touch restores the user's rate after gaming or handwriting.
                 if (journal.contains("applied:polling")) drop("polling")
                 return
             }
@@ -239,7 +241,7 @@ internal class PenRefreshRateCap(private val context: Context, private val handl
                 val original = journal.getString("original:$key", null)
                 val applied = journal.getString("applied:$key", null)
                 if (key == "polling") {
-                    if (!hasHighPolling) {
+                    if (!hasHighPolling || !currentUser || touchOwnsPolling(savedUser)) {
                         drop(key)
                         continue
                     }
@@ -284,6 +286,7 @@ internal class PenRefreshRateCap(private val context: Context, private val handl
 
     companion object {
         private const val TAG = "LenovoPenRefreshRate"
+        private const val POLLING_RESTORE = "touch_sensitivity_high_polling_restore"
         private val EVOX_KEYS = listOf(Settings.System.EXTREME_REFRESH_RATE,
             Settings.System.REFRESH_RATE_CONFIG_CUSTOM)
     }
