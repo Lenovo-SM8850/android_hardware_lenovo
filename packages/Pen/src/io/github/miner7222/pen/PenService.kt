@@ -159,6 +159,12 @@ class PenService : Service() {
                     if (earlyChangeActivity) markActivity(false)
                     return@post
                 }
+                // A partial panel report must not replace the same pen's BLE identity.
+                if (info.partial && pen?.bleSupported == true &&
+                    (info.address == null || pen?.address == info.address)) {
+                    markActivity()
+                    return@post
+                }
                 val samePairingAddress = pairing && info.address != null && pairingAddress == info.address
                 if (!samePairingAddress &&
                     (pen?.identity != info.identity || (info.address != null && pen?.address != info.address))) {
@@ -191,6 +197,7 @@ class PenService : Service() {
                 Intent.ACTION_SCREEN_OFF -> endSession()
                 Intent.ACTION_USER_SWITCHED -> {
                     endSession()
+                    PenSettings.migrate(this@PenService, ActivityManager.getCurrentUser())
                     haptics.userSwitched()
                     battery.onUserSwitched()
                     checkPenDevice()
@@ -293,12 +300,27 @@ class PenService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_PAIR) {
-            pen?.takeIf { it.bleSupported }?.address?.let { pair(it) }
+            val info = pen
+            val address = intent.identifier
+            if (info != null && address != null && info.address == address && canOfferPairing(info)) {
+                pair(address, fromTouch = info.partial)
+            }
         }
         return START_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun canOfferPairing(info: PenInfo): Boolean {
+        if (info.bleSupported) return true
+        // Goodix reports type and MAC separately. Only offer an explicit action.
+        if (!info.partial) return false
+        return when (info.controllerType) {
+            2, 3 -> penTypes.containsKey(0x17ef to 0x617f)
+            6 -> penTypes.containsKey(0x17ef to 0x622e)
+            else -> false
+        }
+    }
 
     private fun selectPenType(info: PenInfo) {
         // Overlay controller types differ from event report IDs.
@@ -484,7 +506,8 @@ class PenService : Service() {
                     val data = record.getManufacturerSpecificData(0x02c5) ?: return
                     val info = PenInfo.fromAdvertisement(data) ?: return
                     handler.post {
-                        if (discoveryCallback !== this || pen?.address == info.address) return@post
+                        if (discoveryCallback !== this ||
+                            (pen?.address == info.address && pen?.bleSupported == true)) return@post
                         pen = info
                         status = null
                         selectPenType(info)
@@ -555,7 +578,7 @@ class PenService : Service() {
                 showNotification()
                 return
             }
-            if (pen?.identity == "ble:$address") {
+            if (pen?.identity == "ble:$address" || pen?.partial == true) {
                 // ZuiUDevice bonds the protocol's public MAC directly. The scan
                 // result itself may use a different advertising address.
                 if (!device.createBond(BluetoothDevice.TRANSPORT_LE)) {
@@ -641,7 +664,7 @@ class PenService : Service() {
         val info = pen ?: return
         // Bluetooth settings already show the battery; only pairing needs a notification.
         val message = status
-        val canPair = info.bleSupported && info.address != null && !pairing &&
+        val canPair = canOfferPairing(info) && info.address != null && !pairing &&
             message != R.string.pen_paired && !isBonded(info.address)
         if (message == null && !canPair) {
             // Never leave a finished pairing showing as in progress.
@@ -661,7 +684,8 @@ class PenService : Service() {
             }
             if (canPair) {
                 val action = PendingIntent.getService(this, 1,
-                    Intent(this, PenService::class.java).setAction(ACTION_PAIR), PendingIntent.FLAG_IMMUTABLE)
+                    Intent(this, PenService::class.java).setAction(ACTION_PAIR).setIdentifier(info.address),
+                    PendingIntent.FLAG_IMMUTABLE)
                 notification.addAction(Notification.Action.Builder(null,
                     getString(R.string.pen_pair_action), action).build())
             }
@@ -747,6 +771,8 @@ class PenService : Service() {
         val address: String?,
         val bleSupported: Boolean, val identified: Boolean, val controllerType: Int? = null,
         val battery: Int? = null) {
+        val partial get() = vid == 0xffff && pid == 0xffff
+
         companion object {
             fun parseAddress(mac: String?): String? = mac?.uppercase(Locale.ROOT)?.takeIf {
                 it.matches(Regex("(?:[0-9A-F]{2}:){5}[0-9A-F]{2}")) &&
@@ -774,7 +800,8 @@ class PenService : Service() {
                 val pid = fields[2].removePrefix("0x").toIntOrNull(16)?.takeIf { it in 0..65535 } ?: return null
                 val vid = fields[3].removePrefix("0x").toIntOrNull(16)?.takeIf { it in 0..65535 } ?: return null
                 val sn = fields[4].removePrefix("0x").toIntOrNull(16)?.takeIf { it in 0..0xffffff } ?: return null
-                val identified = !(type == 255 && pid == 0xffff && vid == 0xffff && sn == 0x3fffff)
+                val identified = !((type == 0 || type == 255) &&
+                    pid == 0xffff && vid == 0xffff && sn == 0x3fffff)
                 val address = parseAddress(mac)
                 // Exclude non-BLE Monet types (4/7/255).
                 val supported = vid == 0x17ef && when (type) {
