@@ -5,3 +5,4 @@ get_prop(vendor_init, lenovo_pen_support_prop)
 allow vendor_init proc_tp:file rw_file_perms;
 
 get_prop(vendor_init, lenovo_pen_haptics_prop)
+get_prop(vendor_init, lenovo_pen_eraser_prop)

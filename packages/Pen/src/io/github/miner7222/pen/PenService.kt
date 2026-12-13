@@ -22,6 +22,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.database.ContentObserver
 import android.hardware.input.InputManager
 import android.os.Handler
 import android.os.IBinder
@@ -29,6 +30,8 @@ import android.os.ParcelUuid
 import android.os.PowerManager
 import android.os.SystemProperties
 import android.os.UEventObserver
+import android.os.UserHandle
+import android.provider.Settings
 import android.util.Log
 import android.view.Display
 import android.view.InputDevice
@@ -102,6 +105,22 @@ class PenService : Service() {
         val linked = connectedPen || pairingAddress?.let { isBonded(it) } == true
         finishPairing(if (linked) R.string.pen_paired else R.string.pen_pair_failed)
     }
+    private val eraserObserver by lazy {
+        object : ContentObserver(handler) {
+            override fun onChange(selfChange: Boolean) = updateEraser()
+        }
+    }
+
+    private fun updateEraser() {
+        if (destroyed || !penTypes.containsKey(0x17ef to 0x622e)) return
+        try {
+            SystemProperties.set("sys.lenovo.pen.eraser",
+                if (PenSettings.eraserEnabled(this)) "1" else "0")
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Cannot update pen eraser", e)
+        }
+    }
+
     private val retryMonitor = Runnable { startInputMonitor() }
 
     private val hidListener = object : BluetoothProfile.ServiceListener {
@@ -198,6 +217,7 @@ class PenService : Service() {
                 Intent.ACTION_USER_SWITCHED -> {
                     endSession()
                     PenSettings.migrate(this@PenService, ActivityManager.getCurrentUser())
+                    updateEraser()
                     haptics.userSwitched()
                     battery.onUserSwitched()
                     checkPenDevice()
@@ -270,6 +290,11 @@ class PenService : Service() {
         super.onCreate()
         PenSettings.migrate(this, ActivityManager.getCurrentUser())
         cap.recover()
+        if (penTypes.containsKey(0x17ef to 0x622e)) {
+            contentResolver.registerContentObserver(Settings.Secure.getUriFor(PenSettings.ERASER),
+                false, eraserObserver, UserHandle.USER_ALL)
+            updateEraser()
+        }
         // Channel importance cannot be raised once created, so replace the old low channel
         notifications.deleteNotificationChannel(LEGACY_CHANNEL)
         notifications.createNotificationChannel(NotificationChannel(CHANNEL,
@@ -752,6 +777,9 @@ class PenService : Service() {
 
     override fun onDestroy() {
         destroyed = true
+        if (penTypes.containsKey(0x17ef to 0x622e)) {
+            contentResolver.unregisterContentObserver(eraserObserver)
+        }
         haptics.destroy()
         observer.stopObserving()
         inputManager.unregisterInputDeviceListener(deviceListener)

@@ -7,6 +7,7 @@ import android.provider.Settings
 
 // Per-user pen preferences. Stock stores these in Global; our keys stay in Secure.
 internal object PenSettings {
+    const val ERASER = "pen_eraser_enabled"
     const val WRITING_HAPTICS = "pen_writing_haptics_enabled"
     const val HAPTIC_LEVEL = "pen_writing_haptics_level"
     const val DEFAULT_HAPTIC_LEVEL = 3
@@ -14,6 +15,9 @@ internal object PenSettings {
     const val MAX_HAPTIC_LEVEL = 5
 
     fun user() = ActivityManager.getCurrentUser()
+
+    fun eraserEnabled(context: Context, user: Int = user()) =
+        getInt(context, ERASER, 1, user) != 0
 
     fun writingHaptics(context: Context, user: Int = user()): Boolean =
         getInt(context, WRITING_HAPTICS, 1, user) != 0

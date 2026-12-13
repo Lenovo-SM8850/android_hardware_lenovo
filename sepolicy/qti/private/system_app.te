@@ -5,3 +5,4 @@ allow system_app self:netlink_kobject_uevent_socket { create read setopt bind };
 set_prop(system_app, lenovo_pen_type_prop)
 set_prop(system_app, lenovo_pen_support_prop)
 set_prop(system_app, lenovo_pen_haptics_prop)
+set_prop(system_app, lenovo_pen_eraser_prop)

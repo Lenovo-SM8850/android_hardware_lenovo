@@ -6,3 +6,6 @@ system_public_prop(lenovo_pen_support_prop)
 
 # Pen haptics
 system_public_prop(lenovo_pen_haptics_prop)
+
+# Pen eraser
+system_public_prop(lenovo_pen_eraser_prop)

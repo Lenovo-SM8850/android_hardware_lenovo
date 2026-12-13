@@ -4,5 +4,6 @@
 (typeattributeset new_objects
   ( new_objects
     lenovo_pen_type_prop
+    lenovo_pen_eraser_prop
     hal_lightring_service
     hal_lenovo_mcfg_service))
