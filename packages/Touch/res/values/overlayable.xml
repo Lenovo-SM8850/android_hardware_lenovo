@@ -9,6 +9,7 @@
             <item type="bool" name="config_supportsEdgeGrid" />
             <item type="array" name="config_panelPenDevices" />
             <item type="integer" name="config_moveSensitivityMin" />
+            <item type="array" name="config_penPalmPackages" />
         </policy>
     </overlayable>
 </resources>
