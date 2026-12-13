@@ -17,21 +17,21 @@ android_app {
     certificate: "platform",
     platform_apis: true,
     privileged: true,
-    privapp_allowlist: "privapp-permissions-io.github.miner7222.pen.xml",
+    privapp_allowlist: "privapp-permissions-org.lineageos.pen.xml",
     system_ext_specific: true,
 
     optimize: {
         proguard_flags_files: ["proguard.flags"],
     },
     required: [
-        "default-permissions_io.github.miner7222.pen",
+        "default-permissions_org.lineageos.pen",
     ],
 }
 
 prebuilt_etc {
-    name: "default-permissions_io.github.miner7222.pen",
+    name: "default-permissions_org.lineageos.pen",
     system_ext_specific: true,
-    src: "default-permissions_io.github.miner7222.pen.xml",
+    src: "default-permissions_org.lineageos.pen.xml",
     sub_dir: "default-permissions",
     filename_from_src: true,
 }

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-package io.github.miner7222.pen
+package org.lineageos.pen
 
 import android.os.SystemProperties
 import android.util.Log

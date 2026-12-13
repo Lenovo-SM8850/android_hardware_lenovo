@@ -4,7 +4,7 @@
     SPDX-License-Identifier: Apache-2.0
 -->
 <exceptions>
-    <exception package="io.github.miner7222.pen">
+    <exception package="org.lineageos.pen">
         <permission name="android.permission.BLUETOOTH_CONNECT" fixed="false" />
         <permission name="android.permission.BLUETOOTH_SCAN" fixed="false" />
         <permission name="android.permission.POST_NOTIFICATIONS" fixed="false" />

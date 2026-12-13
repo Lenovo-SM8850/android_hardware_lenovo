@@ -1,7 +1,7 @@
 /*
  * SPDX-License-Identifier: Apache-2.0
  */
-package io.github.miner7222.pen
+package org.lineageos.pen
 
 import android.app.ActivityManager
 import android.app.ActivityTaskManager
@@ -77,7 +77,7 @@ class PenKeyHandler(private val context: Context) : DeviceKeyHandler {
         if (button == 605) {
             if (down && !event.isCanceled) {
                 context.startServiceAsUser(Intent(PenService.ACTION_LINK_NOTICE)
-                    .setClassName("io.github.miner7222.pen", "io.github.miner7222.pen.PenService"),
+                    .setClassName("org.lineageos.pen", "org.lineageos.pen.PenService"),
                     UserHandle.SYSTEM)
             }
             return
@@ -95,7 +95,7 @@ class PenKeyHandler(private val context: Context) : DeviceKeyHandler {
                 if (!app.isNullOrEmpty() && context.getSystemService(PowerManager::class.java).isInteractive &&
                     !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
                     context.startServiceAsUser(Intent(PenService.ACTION_TAIL_BUTTON)
-                        .setClassName("io.github.miner7222.pen", "io.github.miner7222.pen.PenService")
+                        .setClassName("org.lineageos.pen", "org.lineageos.pen.PenService")
                         .putExtra(Intent.EXTRA_USER_HANDLE, user)
                         .putExtra("device", event.deviceId)
                         .putExtra("time", event.eventTime)

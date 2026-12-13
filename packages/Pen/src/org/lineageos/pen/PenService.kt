@@ -1,7 +1,7 @@
 /*
  * SPDX-License-Identifier: Apache-2.0
  */
-package io.github.miner7222.pen
+package org.lineageos.pen
 
 import android.app.ActivityManager
 import android.app.Notification
@@ -911,10 +911,10 @@ class PenService : Service() {
         private const val CHANNEL = "LenovoPenAlerts"
         private const val LEGACY_CHANNEL = "LenovoPen"
         private const val NOTIFICATION_ID = 1000
-        internal const val ACTION_QUERY_MODEL = "io.github.miner7222.pen.QUERY_MODEL"
-        internal const val ACTION_TAIL_BUTTON = "io.github.miner7222.pen.TAIL_BUTTON"
-        internal const val ACTION_LINK_NOTICE = "io.github.miner7222.pen.LINK_NOTICE"
-        private const val ACTION_PAIR = "io.github.miner7222.pen.PAIR"
+        internal const val ACTION_QUERY_MODEL = "org.lineageos.pen.QUERY_MODEL"
+        internal const val ACTION_TAIL_BUTTON = "org.lineageos.pen.TAIL_BUTTON"
+        internal const val ACTION_LINK_NOTICE = "org.lineageos.pen.LINK_NOTICE"
+        private const val ACTION_PAIR = "org.lineageos.pen.PAIR"
         // Product names the pens advertise over Bluetooth.
         private val PEN_NAMES = mapOf(
             (0x17ef to 0x617f) to "Lenovo Tab Pen Plus",
