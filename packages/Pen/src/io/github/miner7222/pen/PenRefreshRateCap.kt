@@ -19,8 +19,7 @@ internal class PenRefreshRateCap(private val context: Context, private val handl
     private val displayManager = context.getSystemService(DisplayManager::class.java)
     private val journal = context.createDeviceProtectedStorageContext()
         .getSharedPreferences("pen_refresh_restore", Context.MODE_PRIVATE)
-    private val rate = context.getString(R.string.config_penSupportedRefreshRate).toFloatOrNull()
-        ?.takeIf { it.isFinite() && it > 0f }
+    private val rate = PenSettings.refreshRate(context)
     private var user = -1
     private var active = false
     private var pollingActive = false
@@ -43,7 +42,7 @@ internal class PenRefreshRateCap(private val context: Context, private val handl
     fun recover() {
         if (!observing) {
             context.contentResolver.registerContentObserver(
-                Settings.Secure.getUriFor(REFRESH_RATE_LIMIT), false, observer, UserHandle.USER_ALL)
+                Settings.Secure.getUriFor(PenSettings.REFRESH_RATE_LIMIT), false, observer, UserHandle.USER_ALL)
             observing = true
         }
         if (journal.contains("user")) restore(journal.getInt("user", 0))
@@ -98,7 +97,7 @@ internal class PenRefreshRateCap(private val context: Context, private val handl
     private fun applyRefresh() {
         try {
             val enabled = Settings.Secure.getIntForUser(context.contentResolver,
-                REFRESH_RATE_LIMIT, 1, ActivityManager.getCurrentUser()) != 0
+                PenSettings.REFRESH_RATE_LIMIT, 1, ActivityManager.getCurrentUser()) != 0
             requestRefreshRate(
                 if (active && enabled && ActivityManager.getCurrentUser() == user) rate ?: 0f else 0f)
         } catch (e: Exception) {
@@ -200,7 +199,5 @@ internal class PenRefreshRateCap(private val context: Context, private val handl
 
     companion object {
         private const val TAG = "LenovoPenRefreshRate"
-        // The Settings stylus page writes this per-user switch.
-        private const val REFRESH_RATE_LIMIT = "pen_refresh_rate_limit"
     }
 }

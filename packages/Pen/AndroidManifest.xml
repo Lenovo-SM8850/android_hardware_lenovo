@@ -39,5 +39,16 @@
             android:exported="false"
             android:name=".PenService"
             android:singleUser="true" />
+        <activity
+            android:exported="true"
+            android:label="@string/pen_action_settings"
+            android:name=".PenSettingsActivity"
+            android:permission="android.permission.WRITE_SECURE_SETTINGS"
+            android:theme="@style/Theme.SubSettingsBase.Expressive">
+            <intent-filter>
+                <action android:name="com.android.settings.action.STYLUS_SETTINGS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

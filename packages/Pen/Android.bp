@@ -9,6 +9,8 @@ android_app {
     srcs: ["src/**/*.kt"],
 
     static_libs: [
+        "androidx.preference_preference",
+        "SettingsLib",
         "vendor.lineage.touch-V1-java",
     ],
 

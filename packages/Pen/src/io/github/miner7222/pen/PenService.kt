@@ -28,6 +28,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.ParcelUuid
 import android.os.PowerManager
+import android.os.ResultReceiver
 import android.os.SystemProperties
 import android.os.UEventObserver
 import android.os.UserHandle
@@ -51,6 +52,9 @@ class PenService : Service() {
     private val gattSessions by lazy { PenGattSessions(this) }
     private val battery by lazy { PenBattery(this, handler, gattSessions) }
     private val haptics by lazy { PenHapticController(this, handler, gattSessions) }
+    private val models by lazy {
+        createDeviceProtectedStorageContext().getSharedPreferences("pen_models", Context.MODE_PRIVATE)
+    }
     private val penTypes by lazy {
         val format = Regex("([0-9A-Fa-f]{4}):([0-9A-Fa-f]{4})=([0-9]+)")
         resources.getStringArray(R.array.config_penIdentityToControllerType).mapNotNull { entry ->
@@ -224,6 +228,10 @@ class PenService : Service() {
                 }
                 BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
                     val device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                    if (device != null && intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE,
+                            BluetoothDevice.ERROR) == BluetoothDevice.BOND_NONE) {
+                        models.edit().remove(device.address).apply()
+                    }
                     device?.let { haptics.connectionChanged(it.address,
                         it.bondState == BluetoothDevice.BOND_BONDED) }
                     if (device?.bondState == BluetoothDevice.BOND_BONDED) {
@@ -324,7 +332,11 @@ class PenService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_LINK_NOTICE) {
+        if (intent?.action == ACTION_QUERY_MODEL) {
+            val device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+            intent.getParcelableExtra(Intent.EXTRA_RESULT_RECEIVER, ResultReceiver::class.java)
+                ?.send(pairedProduct(device), null)
+        } else if (intent?.action == ACTION_LINK_NOTICE) {
             // The HID report can precede the actual disconnect callback.
             checkPenDevice()
         } else if (intent?.action == ACTION_PAIR) {
@@ -335,6 +347,27 @@ class PenService : Service() {
             }
         }
         return START_STICKY
+    }
+
+    // Only the single-user service reads the bonded model cache, including for secondary users.
+    private fun pairedProduct(device: BluetoothDevice?): Int {
+        if (device == null) return 0
+        return try {
+            if (device.bondState != BluetoothDevice.BOND_BONDED) return 0
+            val live = inputManager.inputDeviceIds.asSequence().mapNotNull { inputManager.getInputDevice(it) }
+                .firstOrNull { it.isExternal && !it.isVirtual && it.bluetoothAddress == device.address }
+            val product = live?.productId ?: models.getInt(device.address, 0)
+            val vendor = live?.vendorId ?: PenHapticProtocol.VID
+            if (isSupportedStylus(vendor, product) && penTypes.containsKey(vendor to product)) {
+                product
+            } else {
+                models.edit().remove(device.address).apply()
+                0
+            }
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Cannot identify paired pen", e)
+            0
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -748,6 +781,9 @@ class PenService : Service() {
         try {
             val device = bluetoothManager.adapter?.getRemoteDevice(address) ?: return
             if (device.bondState != BluetoothDevice.BOND_BONDED) return
+            if (penTypes.containsKey(vid to pid) && models.getInt(address, 0) != pid) {
+                models.edit().putInt(address, pid).apply()
+            }
             val type = BluetoothDevice.DEVICE_TYPE_STYLUS.toByteArray(Charsets.UTF_8)
             if (device.getMetadata(BluetoothDevice.METADATA_DEVICE_TYPE)?.contentEquals(type) == true) return
             if (!device.setMetadata(BluetoothDevice.METADATA_DEVICE_TYPE, type)) {
@@ -862,6 +898,7 @@ class PenService : Service() {
         private const val CHANNEL = "LenovoPenAlerts"
         private const val LEGACY_CHANNEL = "LenovoPen"
         private const val NOTIFICATION_ID = 1000
+        internal const val ACTION_QUERY_MODEL = "io.github.miner7222.pen.QUERY_MODEL"
         internal const val ACTION_LINK_NOTICE = "io.github.miner7222.pen.LINK_NOTICE"
         private const val ACTION_PAIR = "io.github.miner7222.pen.PAIR"
         // Product names the pens advertise over Bluetooth.

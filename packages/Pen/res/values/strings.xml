@@ -16,4 +16,20 @@
     <string name="pen_battery_low_title">Pen battery low</string>
     <string name="pen_battery_low">%1$d%% left. Charge the pen soon.</string>
     <string name="pen_battery_critical">%1$d%% left. Charge the pen now.</string>
+    <string name="pen_action_settings">Additional pen settings</string>
+    <string name="pen_writing">Writing</string>
+    <string name="pen_buttons">Pen buttons</string>
+    <string name="pen_refresh_rate_limit">Limit refresh rate while using the pen</string>
+    <string name="pen_refresh_rate_limit_summary">Lowers the maximum refresh rate while the pen is in use, for more reliable input.</string>
+    <string name="pen_eraser">Pen eraser</string>
+    <string name="pen_eraser_summary">Use the eraser end or double-press the pen button to erase.</string>
+    <string name="pen_double_press">Double-press to erase</string>
+    <string name="pen_writing_haptics">Writing vibration</string>
+    <string name="pen_writing_haptics_summary">Vibrate as you write in supported apps.</string>
+    <string name="pen_haptic_level">Vibration strength</string>
+    <string name="pen_haptic_level_1">Lightest</string>
+    <string name="pen_haptic_level_2">Light</string>
+    <string name="pen_haptic_level_3">Medium</string>
+    <string name="pen_haptic_level_4">Strong</string>
+    <string name="pen_haptic_level_5">Strongest</string>
 </resources>
