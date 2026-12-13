@@ -25,6 +25,7 @@ import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity
 import com.android.settingslib.widget.AppSwitchPreference
 import com.android.settingslib.widget.FooterPreference
 import com.android.settingslib.widget.GroupSectionDividerMixin
+import com.android.settingslib.widget.IllustrationPreference
 import com.android.settingslib.widget.MainSwitchPreference
 import com.android.settingslib.widget.SettingsBasePreferenceFragment
 import com.android.settingslib.widget.category.R as CategoryR
@@ -37,6 +38,8 @@ import java.util.concurrent.Executors
 class SettingsActivity : CollapsingToolbarBaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        theme.applyStyle(R.style.ThemeOverlay_VideoMotion, true)
+        setTitle(R.string.app_name)
         ContentWidth.alignTitle(this, expandInLandscape = savedInstanceState == null)
         val frame = com.android.settingslib.collapsingtoolbar.R.id.content_frame
         if (supportFragmentManager.findFragmentById(frame) == null) {
@@ -73,6 +76,22 @@ class SettingsFragment : SettingsBasePreferenceFragment() {
         query = savedInstanceState?.getString(STATE_QUERY).orEmpty()
         val context = requireContext()
         preferenceScreen = preferenceManager.createPreferenceScreen(context)
+        preferenceScreen.addPreference(
+            IllustrationPreference(context).apply {
+                isSelectable = false
+                setLottieAnimationResId(R.raw.video_motion)
+                setContentDescription(R.string.settings_summary)
+                if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+                    // The invisible tablet background still reserves space above the switch.
+                    setOnBindListener { view ->
+                        val frame = view.parent as? View ?: return@setOnBindListener
+                        frame.layoutParams = frame.layoutParams.apply {
+                            height = minOf(view.maxHeight, view.resources.displayMetrics.heightPixels / 3)
+                        }
+                    }
+                }
+            }
+        )
         master =
             MainSwitchPreference(context).apply {
                 key = MotionController.ENABLED
