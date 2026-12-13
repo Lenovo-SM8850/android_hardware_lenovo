@@ -9,13 +9,6 @@
     <string name="pen_detected">Lenovo pen detected</string>
     <string name="pen_detected_named">%1$s detected</string>
     <string name="pen_pair_action">Pair</string>
-    <string name="pen_pairing">Pairing…</string>
-    <string name="pen_paired">Paired</string>
-    <string name="pen_pair_failed">Couldn\'t pair the pen. Try again with the pen near the screen.</string>
-    <string name="pen_bluetooth_off">Turn on Bluetooth to pair the pen.</string>
-    <string name="pen_battery_low_title">Pen battery low</string>
-    <string name="pen_battery_low">%1$d%% left. Charge the pen soon.</string>
-    <string name="pen_battery_critical">%1$d%% left. Charge the pen now.</string>
     <string name="pen_action_settings">Additional pen settings</string>
     <string name="pen_writing">Writing</string>
     <string name="pen_buttons">Pen buttons</string>

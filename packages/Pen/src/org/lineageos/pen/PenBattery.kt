@@ -3,11 +3,6 @@
  */
 package org.lineageos.pen
 
-import android.app.ActivityManager
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
@@ -20,13 +15,12 @@ import android.hardware.input.InputManager
 import android.os.Handler
 import android.os.SystemClock
 import android.os.UserHandle
-import android.provider.Settings
 import android.util.Log
 import android.view.InputDevice
 import kotlin.math.roundToInt
 
 internal class PenBattery(private val context: Context, private val handler: Handler,
-    private val sessions: PenGattSessions) {
+    private val sessions: PenGattSessions, private val accessory: PenAccessory) {
     private val inputManager = context.getSystemService(InputManager::class.java)
     private val adapter = context.getSystemService(BluetoothManager::class.java).adapter
     private val preferences = context.createDeviceProtectedStorageContext()
@@ -124,6 +118,7 @@ internal class PenBattery(private val context: Context, private val handler: Han
                 device.setMetadata(BluetoothDevice.METADATA_MAIN_BATTERY,
                     level.toString().toByteArray(Charsets.UTF_8))) {
                 touchLevels[address] = level
+                accessory.battery(address, level)
             }
         } catch (e: RuntimeException) {
             Log.w(TAG, "Cannot publish touch pen battery", e)
@@ -176,9 +171,6 @@ internal class PenBattery(private val context: Context, private val handler: Han
 
     private inner class Pen(val device: BluetoothDevice, private val pro2: Boolean) {
         var ids = emptyList<Int>()
-        private val user = UserHandle.of(ActivityManager.getCurrentUser())
-        private val userContext = context.createContextAsUser(user, 0)
-        private val notifications = userContext.getSystemService(NotificationManager::class.java)
         private val connectedAt = SystemClock.uptimeMillis()
         private val session = sessions.get(device)
         private var gattLevel: Int? = null
@@ -187,11 +179,6 @@ internal class PenBattery(private val context: Context, private val handler: Han
         private var gattAttempted = false
         private val fallback = Runnable { refresh() }
 
-        init {
-            notifications.createNotificationChannel(NotificationChannel(CHANNEL,
-                context.getString(R.string.pen_notification_channel), NotificationManager.IMPORTANCE_HIGH))
-        }
-
         fun refresh(broadcastLevel: Int? = null) {
             if (closed) return
             try {
@@ -199,7 +186,6 @@ internal class PenBattery(private val context: Context, private val handler: Han
                     inputManager.getInputDevice(it)?.batteryState?.takeIf { state -> state.isPresent }
                         ?: batteryStates[it]
                 }
-                val charging = states.any { it.isPresent && it.status == BatteryState.STATUS_CHARGING }
                 val stackLevel = device.batteryLevel.takeIf { it in 0..100 }
                     ?: broadcastLevel?.takeIf { it in 0..100 }
                 val inputLevel = states.firstNotNullOfOrNull { state ->
@@ -220,8 +206,7 @@ internal class PenBattery(private val context: Context, private val handler: Han
                     val delay = connectedAt + FALLBACK_DELAY_MS - SystemClock.uptimeMillis()
                     if (delay > 0) handler.postDelayed(fallback, delay) else connectGatt()
                 }
-                if (charging || (level != null && level >= 30)) cancelNotification()
-                if (level != null) updateNotification(level, charging)
+                accessory.battery(device.address, level ?: -1)
             } catch (e: RuntimeException) {
                 Log.w(TAG, "Cannot read pen battery", e)
             }
@@ -250,33 +235,6 @@ internal class PenBattery(private val context: Context, private val handler: Han
             refresh()
         }
 
-        private fun updateNotification(level: Int, charging: Boolean) {
-            val key = "alert:${device.address}"
-            if (level >= 30) {
-                preferences.edit().remove(key).commit()
-                return
-            }
-            val threshold = when {
-                level <= 5 -> 2
-                level <= 20 -> 1
-                else -> 0
-            }
-            if (charging || threshold <= preferences.getInt(key, 0)) return
-            val intent = Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
-            val content = PendingIntent.getActivityAsUser(context, 0, intent,
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT, null, user)
-            val text = if (threshold == 2) R.string.pen_battery_critical else R.string.pen_battery_low
-            val notification = Notification.Builder(userContext, CHANNEL)
-                .setSmallIcon(R.drawable.ic_stylus)
-                .setContentTitle(context.getString(R.string.pen_battery_low_title))
-                .setContentText(context.getString(text, level))
-                .setContentIntent(content).setAutoCancel(true).build()
-            notifications.notify(device.address, NOTIFICATION_ID, notification)
-            preferences.edit().putInt(key, threshold).commit()
-        }
-
-        private fun cancelNotification() = notifications.cancel(device.address, NOTIFICATION_ID)
-
         private fun closeGatt() {
             session.batteryInterest(null)
         }
@@ -285,15 +243,13 @@ internal class PenBattery(private val context: Context, private val handler: Han
             closed = true
             handler.removeCallbacks(fallback)
             closeGatt()
-            cancelNotification()
+            accessory.battery(device.address, -1)
             invalidatePublishedLevels(device.address)
         }
     }
 
     companion object {
         private const val TAG = "PenBattery"
-        private const val CHANNEL = "LenovoPenAlerts"
-        private const val NOTIFICATION_ID = 1001
         private const val FALLBACK_DELAY_MS = 15000L
     }
 }

@@ -46,12 +46,12 @@ class PenService : Service() {
     private val handler by lazy { Handler(mainLooper) }
     private val inputManager by lazy { getSystemService(InputManager::class.java) }
     private val bluetoothManager by lazy { getSystemService(BluetoothManager::class.java) }
-    private val notifications by lazy { getSystemService(NotificationManager::class.java) }
     private val powerManager by lazy { getSystemService(PowerManager::class.java) }
     private val tail by lazy { PenTailButton(this, handler) { false } }
     private val cap by lazy { PenRefreshRateCap(this, handler) }
     private val gattSessions by lazy { PenGattSessions(this) }
-    private val battery by lazy { PenBattery(this, handler, gattSessions) }
+    private val accessory by lazy { PenAccessory() }
+    private val battery by lazy { PenBattery(this, handler, gattSessions, accessory) }
     private val haptics by lazy { PenHapticController(this, handler, gattSessions) }
     private val models by lazy {
         createDeviceProtectedStorageContext().getSharedPreferences("pen_models", Context.MODE_PRIVATE)
@@ -76,16 +76,13 @@ class PenService : Service() {
     private val penSupportBridge by lazy { resources.getBoolean(R.bool.config_penSupportBridge) }
     private var monitor: InputMonitor? = null
     private var inputReceiver: InputEventReceiver? = null
-    private var scanner: BluetoothLeScanner? = null
-    private var scanCallback: ScanCallback? = null
     private var discoveryScanner: BluetoothLeScanner? = null
     private var discoveryCallback: ScanCallback? = null
     private var pen: PenInfo? = null
-    private var attemptedAddress: String? = null
     private var pairingAddress: String? = null
-    private var pairing = false
+    private val pairing get() = pairingAddress != null
+    private var offerManager: NotificationManager? = null
     private var pairingShown = false
-    private var status: Int? = null
     private var destroyed = false
     private var sessionActive = false
     private var connectedPen = false
@@ -101,14 +98,11 @@ class PenService : Service() {
         }
         sessionActive = false
         cap.release()
-        notifications.cancel(NOTIFICATION_ID)
-        pairingShown = false
-        if (!pairing) attemptedAddress = null
+        cancelOffer()
     }
     private val pairingTimeout = Runnable {
-        // The link can come up on another address than the one the pairing started with.
-        val linked = connectedPen || pairingAddress?.let { isBonded(it) } == true
-        finishPairing(if (linked) R.string.pen_paired else R.string.pen_pair_failed)
+        stopPairing()
+        startDiscovery()
     }
     private val eraserObserver by lazy {
         object : ContentObserver(handler) {
@@ -189,21 +183,11 @@ class PenService : Service() {
                     markActivity()
                     return@post
                 }
-                val samePairingAddress = pairing && info.address != null && pairingAddress == info.address
-                if (!samePairingAddress &&
-                    (pen?.identity != info.identity || (info.address != null && pen?.address != info.address))) {
-                    stopPairing()
-                    attemptedAddress = null
-                    status = null
-                }
+                if (pairing && info.address != pairingAddress) return@post
                 pen = info
                 if (info.bleSupported) setStylusMetadata(info.address, info.vid, info.pid)
-                // Identity/ready reports can arrive before the first routed MotionEvent.
-                markActivity()
-                showNotification()
-                if (info.bleSupported && info.address != null && attemptedAddress != info.address) {
-                    pair(info.address, fromTouch = true)
-                }
+                markActivity(false)
+                offerPairing()
             }
         }
     }
@@ -231,6 +215,7 @@ class PenService : Service() {
                     PenSettings.migrate(this@PenService, ActivityManager.getCurrentUser())
                     updateEraser()
                     haptics.userSwitched()
+                    accessory.forget()
                     battery.onUserSwitched()
                     checkPenDevice()
                 }
@@ -239,6 +224,11 @@ class PenService : Service() {
                     if (device != null && intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE,
                             BluetoothDevice.ERROR) == BluetoothDevice.BOND_NONE) {
                         models.edit().remove(device.address).apply()
+                        // A failed bond may still be retried by the SDK.
+                        if (intent.getIntExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE,
+                                BluetoothDevice.ERROR) == BluetoothDevice.BOND_BONDED) {
+                            accessory.forget(device.address)
+                        }
                     }
                     device?.let { haptics.connectionChanged(it.address,
                         it.bondState == BluetoothDevice.BOND_BONDED) }
@@ -248,16 +238,11 @@ class PenService : Service() {
                         }
                         updateConnectedStylusMetadata()
                     }
-                    if (!pairing || device == null) return
-                    val state = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.ERROR)
-                    if (device.address == pairingAddress) {
-                        when (state) {
-                            BluetoothDevice.BOND_BONDED -> finishPairing(R.string.pen_paired)
-                            BluetoothDevice.BOND_NONE -> finishPairing(R.string.pen_pair_failed)
-                        }
-                    } else if (state == BluetoothDevice.BOND_BONDED && isKnownPen(device)) {
-                        // The pen may bond under its identity address instead of the reported one.
-                        finishPairing(R.string.pen_paired)
+                    if (device?.bondState == BluetoothDevice.BOND_BONDED &&
+                        (device.address == pairingAddress || isKnownPen(device))) {
+                        accessory.select(device.address, device.name ?: getString(R.string.app_name))
+                        stopPairing()
+                        cancelOffer()
                     }
                 }
                 BluetoothHidHost.ACTION_CONNECTION_STATE_CHANGED -> {
@@ -271,7 +256,7 @@ class PenService : Service() {
                                 connectedHidAddresses.add(device.address)
                                 haptics.connectionChanged(device.address, true)
                                 finishReconnect(device.address)
-                                if (pairing) finishPairing(R.string.pen_paired)
+                                if (pairing) stopPairing()
                             }
                             BluetoothProfile.STATE_DISCONNECTED -> {
                                 connectedHidAddresses.remove(device.address)
@@ -288,14 +273,11 @@ class PenService : Service() {
                         haptics.bluetoothOff()
                         connectedHidAddresses.clear()
                         stopReconnects()
-                        if (pairing) finishPairing(R.string.pen_bluetooth_off) else stopPairing()
+                        stopPairing()
+                        cancelOffer()
                         stopDiscovery()
                     } else {
                         checkPenDevice()
-                        pen?.takeIf { powerManager.isInteractive && it.bleSupported }?.address?.let {
-                            attemptedAddress = null
-                            pair(it)
-                        }
                     }
                 }
             }
@@ -311,10 +293,6 @@ class PenService : Service() {
                 false, eraserObserver, UserHandle.USER_ALL)
             updateEraser()
         }
-        // Channel importance cannot be raised once created, so replace the old low channel
-        notifications.deleteNotificationChannel(LEGACY_CHANNEL)
-        notifications.createNotificationChannel(NotificationChannel(CHANNEL,
-            getString(R.string.pen_notification_channel), NotificationManager.IMPORTANCE_HIGH))
         haptics.start()
         battery.start()
         registerReceiver(receiver, IntentFilter().apply {
@@ -353,7 +331,9 @@ class PenService : Service() {
             val info = pen
             val address = intent.identifier
             if (info != null && address != null && info.address == address && canOfferPairing(info)) {
-                pair(address, fromTouch = info.partial)
+                if (intent.getIntExtra(Intent.EXTRA_USER_HANDLE, -1) == ActivityManager.getCurrentUser() &&
+                    powerManager.isInteractive && !getSystemService(android.app.KeyguardManager::class.java)
+                        .isDeviceLocked) requestPairing(info, address)
             }
         }
         return START_STICKY
@@ -465,10 +445,7 @@ class PenService : Service() {
                     reconnectTimeouts[address] = timeout
                     handler.postDelayed(timeout, RECONNECT_TIMEOUT_MS)
                     updatePenSupport()
-                    // Allowing the policy also requests a connection when already allowed.
-                    if (!host.setConnectionPolicy(device, BluetoothProfile.CONNECTION_POLICY_ALLOWED)) {
-                        finishReconnect(address)
-                    }
+                    accessory.select(address, device.name ?: getString(R.string.app_name), connect = true)
                 }
             }
         } catch (e: RuntimeException) {
@@ -532,7 +509,7 @@ class PenService : Service() {
     private fun markActivity(showStatus: Boolean = true) {
         if (!sessionActive) {
             sessionActive = true
-            if (showStatus) showNotification()
+            if (showStatus) offerPairing()
         }
         cap.activate()
         handler.removeCallbacks(release)
@@ -551,8 +528,9 @@ class PenService : Service() {
         connectedPen = device != null
         if (connectedPen != wasConnected) updatePenSupport()
         if (device != null) {
-            if (pairing) finishPairing(R.string.pen_paired)
+            if (pairing) stopPairing()
             stopDiscovery()
+            cancelOffer()
             if (!wasConnected) Log.i(TAG, "Connected pen HID: ${device.name}")
             selectPenType(device.vendorId, device.productId)
             if (powerManager.isInteractive) {
@@ -584,11 +562,10 @@ class PenService : Service() {
                         if (discoveryCallback !== this ||
                             (pen?.address == info.address && pen?.bleSupported == true)) return@post
                         pen = info
-                        status = null
                         selectPenType(info)
                         Log.i(TAG, "Discovered Tab Pen Plus pairing advertisement")
                         // Use the existing Pair action, as stock's discovery popup does.
-                        showNotification()
+                        offerPairing()
                     }
                 }
                 override fun onScanFailed(errorCode: Int) {
@@ -622,152 +599,63 @@ class PenService : Service() {
         discoveryScanner = null
     }
 
-    private fun pair(address: String, fromTouch: Boolean = false) {
-        if (pairing) return
+    private fun requestPairing(info: PenInfo, address: String) {
+        if (pairing || isBonded(address)) return
         stopDiscovery()
-        try {
-            val adapter = bluetoothManager.adapter ?: return
-            if (!adapter.isEnabled) {
-                status = R.string.pen_bluetooth_off
-                showNotification()
-                return
-            }
-            val device = adapter.getRemoteDevice(address)
-            if (device.bondState == BluetoothDevice.BOND_BONDED) {
-                pen?.takeIf { it.address == address && it.bleSupported }?.let {
-                    setStylusMetadata(address, it.vid, it.pid)
-                }
-                attemptedAddress = address
-                status = null
-                notifications.cancel(NOTIFICATION_ID)
-                return
-            }
-            attemptedAddress = address
-            pairingAddress = address
-            pairing = true
-            touchPairing = fromTouch
-            updatePenSupport()
-            status = R.string.pen_pairing
-            handler.postDelayed(pairingTimeout, PAIR_TIMEOUT_MS)
-            if (device.bondState == BluetoothDevice.BOND_BONDING) {
-                showNotification()
-                return
-            }
-            if (pen?.identity == "ble:$address" || pen?.partial == true) {
-                // ZuiUDevice bonds the protocol's public MAC directly. The scan
-                // result itself may use a different advertising address.
-                if (!device.createBond(BluetoothDevice.TRANSPORT_LE)) {
-                    finishPairing(R.string.pen_pair_failed)
-                } else {
-                    showNotification()
-                }
-                return
-            }
-            val newScanner = adapter.bluetoothLeScanner ?: run {
-                finishPairing(R.string.pen_pair_failed)
-                return
-            }
-            val callback = object : ScanCallback() {
-                override fun onScanResult(callbackType: Int, result: ScanResult) {
-                    handler.post {
-                        if (scanCallback !== this || result.device.address != address) return@post
-                        stopScan()
-                        try {
-                            // The controller reports an already reversed, colon-separated address.
-                            if (!result.device.createBond(BluetoothDevice.TRANSPORT_LE)) {
-                                finishPairing(R.string.pen_pair_failed)
-                            }
-                        } catch (e: RuntimeException) {
-                            Log.w(TAG, "Cannot bond pen", e)
-                            finishPairing(R.string.pen_pair_failed)
-                        }
-                    }
-                }
-                override fun onScanFailed(errorCode: Int) {
-                    handler.post {
-                        if (scanCallback === this) finishPairing(R.string.pen_pair_failed)
-                    }
-                }
-            }
-            scanner = newScanner
-            scanCallback = callback
-            newScanner.startScan(listOf(ScanFilter.Builder().setDeviceAddress(address).build()),
-                ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
-                    .setLegacy(false).build(), callback)
-            showNotification()
-        } catch (e: RuntimeException) {
-            Log.w(TAG, "Cannot scan for pen", e)
-            finishPairing(R.string.pen_pair_failed)
-        }
-    }
-
-    private fun stopScan() {
-        val callback = scanCallback
-        scanCallback = null
-        try {
-            if (callback != null) scanner?.stopScan(callback)
-        } catch (e: RuntimeException) {
-            Log.w(TAG, "Cannot stop pen scan", e)
-        }
-        scanner = null
+        cancelOffer()
+        pairingAddress = address
+        touchPairing = info.partial
+        updatePenSupport()
+        handler.postDelayed(pairingTimeout, PAIR_TIMEOUT_MS)
+        val title = PEN_NAMES[info.vid to info.pid] ?: getString(R.string.app_name)
+        accessory.select(address, title, connect = true)
     }
 
     private fun stopPairing() {
-        stopScan()
         handler.removeCallbacks(pairingTimeout)
-        pairing = false
         pairingAddress = null
         touchPairing = false
         updatePenSupport()
     }
 
-    private fun finishPairing(message: Int) {
-        stopPairing()
-        status = message
-        if (powerManager.isInteractive) {
-            showNotification()
-        } else {
-            // A screen-off result would otherwise leave the pairing notification behind.
-            notifications.cancel(NOTIFICATION_ID)
-            pairingShown = false
-            status = null
-        }
-        startDiscovery()
+    private fun cancelOffer() {
+        offerManager?.cancel(NOTIFICATION_ID)
+        offerManager = null
+        pairingShown = false
     }
 
-    private fun showNotification() {
+    // An advertisement is not a physical attachment. Ask before handing the
+    // address to the accessories service, which owns bonding and retries.
+    private fun offerPairing() {
         val info = pen ?: return
-        // Bluetooth settings already show the battery; only pairing needs a notification.
-        val message = status
-        val canPair = canOfferPairing(info) && info.address != null && !pairing &&
-            message != R.string.pen_paired && !isBonded(info.address)
-        if (message == null && !canPair) {
-            // Never leave a finished pairing showing as in progress.
-            if (pairingShown) notifications.cancel(NOTIFICATION_ID)
-            pairingShown = false
+        val address = info.address
+        if (pairing || connectedPen || address == null || !canOfferPairing(info) || isBonded(address)) {
+            if (pairingShown) cancelOffer()
             return
         }
+        val user = ActivityManager.getCurrentUser()
+        val action = PendingIntent.getService(this, user,
+            Intent(this, PenService::class.java).setAction(ACTION_PAIR).setIdentifier(address)
+                .putExtra(Intent.EXTRA_USER_HANDLE, user),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val owner = createContextAsUser(UserHandle.of(user), 0)
+        val manager = owner.getSystemService(NotificationManager::class.java)
+        val notification = Notification.Builder(owner, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stylus)
+            .setContentTitle(PEN_NAMES[info.vid to info.pid]
+                ?.let { getString(R.string.pen_detected_named, it) } ?: getString(R.string.pen_detected))
+            .setOnlyAlertOnce(true)
+            .addAction(Notification.Action.Builder(null, getString(R.string.pen_pair_action), action)
+                .setAuthenticationRequired(true).build())
+            .build()
         try {
-            val notification = Notification.Builder(this, CHANNEL)
-                .setSmallIcon(R.drawable.ic_stylus).setContentTitle(PEN_NAMES[info.vid to info.pid]
-                    ?.let { getString(R.string.pen_detected_named, it) } ?: getString(R.string.pen_detected))
-                .setOnlyAlertOnce(true)
-            if (message != null) notification.setContentText(getString(message))
-            if (message == R.string.pen_paired) {
-                notification.setTimeoutAfter(PAIRED_NOTIFICATION_MS)
-                status = null
-            }
-            if (canPair) {
-                val action = PendingIntent.getService(this, 1,
-                    Intent(this, PenService::class.java).setAction(ACTION_PAIR).setIdentifier(info.address),
-                    PendingIntent.FLAG_IMMUTABLE)
-                notification.addAction(Notification.Action.Builder(null,
-                    getString(R.string.pen_pair_action), action).build())
-            }
-            notifications.notify(NOTIFICATION_ID, notification.build())
-            pairingShown = message == R.string.pen_pairing
+            manager.createNotificationChannel(NotificationChannel(CHANNEL,
+                getString(R.string.pen_notification_channel), NotificationManager.IMPORTANCE_HIGH))
+            manager.notify(NOTIFICATION_ID, notification)
+            offerManager = manager
+            pairingShown = true
         } catch (e: RuntimeException) {
-            Log.w(TAG, "Cannot post pen notification", e)
+            Log.w(TAG, "Cannot offer pen pairing", e)
         }
     }
 
@@ -776,6 +664,17 @@ class PenService : Service() {
 
     private fun updateConnectedStylusMetadata(devices: List<InputDevice> =
         inputManager.inputDeviceIds.map { inputManager.getInputDevice(it) }.filterNotNull()) {
+        devices.firstOrNull {
+            it.isExternal && !it.isVirtual && penTypes.containsKey(it.vendorId to it.productId)
+        }?.let { device ->
+            try {
+                device.bluetoothAddress?.let { address ->
+                    accessory.select(address, PEN_NAMES[device.vendorId to device.productId] ?: device.name)
+                }
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "Cannot read pen address", e)
+            }
+        }
         battery.updateDevices(devices)
         haptics.updateDevices(devices, connectedHidAddresses)
         devices.filter { it.isExternal && !it.isVirtual && isSupportedStylus(it.vendorId, it.productId) }
@@ -819,11 +718,8 @@ class PenService : Service() {
         cap.release()
         stopPairing()
         stopDiscovery()
-        notifications.cancel(NOTIFICATION_ID)
-        pairingShown = false
+        cancelOffer()
         pen = null
-        attemptedAddress = null
-        status = null
     }
 
     override fun onDestroy() {
@@ -843,6 +739,7 @@ class PenService : Service() {
         hidHost?.let { bluetoothManager.adapter?.closeProfileProxy(BluetoothProfile.HID_HOST, it) }
         hidHost = null
         battery.destroy()
+        accessory.destroy()
         gattSessions.destroy()
         cap.destroy()
         handler.removeCallbacksAndMessages(null)
@@ -907,9 +804,7 @@ class PenService : Service() {
         private const val PEN_IDLE_MS = 10000L
         private const val PAIR_TIMEOUT_MS = 30000L
         private const val RECONNECT_TIMEOUT_MS = 15000L
-        private const val PAIRED_NOTIFICATION_MS = 5000L
         private const val CHANNEL = "LenovoPenAlerts"
-        private const val LEGACY_CHANNEL = "LenovoPen"
         private const val NOTIFICATION_ID = 1000
         internal const val ACTION_QUERY_MODEL = "org.lineageos.pen.QUERY_MODEL"
         internal const val ACTION_TAIL_BUTTON = "org.lineageos.pen.TAIL_BUTTON"

@@ -376,3 +376,27 @@ cc_library_shared {
         cfi: true,
     },
 }
+
+aidl_interface {
+    name: "vendor.lenovo.hardware.pen",
+    owner: "lenovo",
+    vendor_available: true,
+    local_include_dir: "pen",
+    srcs: ["pen/vendor/lenovo/hardware/pen/*.aidl"],
+    stability: "vintf",
+    backend: {
+        cpp: {
+            enabled: false,
+        },
+        java: {
+            sdk_version: "module_current",
+        },
+    },
+    versions_with_info: [
+        {
+            version: "1",
+            imports: [],
+        },
+    ],
+    frozen: true,
+}

@@ -1,0 +1,11 @@
+#
+# SPDX-FileCopyrightText: The LineageOS Project
+# SPDX-License-Identifier: Apache-2.0
+#
+
+service vendor.accessories-default /vendor/bin/hw/vendor.lineage.accessories-service.lenovo
+    class hal
+    user nobody
+    group nobody
+    interface aidl vendor.lineage.accessories.IAccessories/default
+    shutdown critical
