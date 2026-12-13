@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: Apache-2.0
+
+cc_binary {
+    name: "android.hardware.powerstats-service.lenovo",
+    stem: "android.hardware.powerstats-service.qti",
+    relative_install_path: "hw",
+    vendor: true,
+    srcs: ["main.cpp"],
+    init_rc: ["android.hardware.powerstats-service.lenovo.rc"],
+    vintf_fragments: ["android.hardware.powerstats-service.lenovo.xml"],
+    shared_libs: [
+        "android.hardware.power.stats-V2-ndk",
+        "libbase",
+        "libbinder_ndk",
+    ],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ] + select(soong_config_variable("lenovopowerstats", "soc_meter"), {
+        true: ["-DLENOVO_SOC_METER"],
+        default: [],
+    }),
+    sanitize: {
+        cfi: true,
+    },
+}
