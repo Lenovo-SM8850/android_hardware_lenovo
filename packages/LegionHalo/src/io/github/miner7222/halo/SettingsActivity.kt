@@ -2,21 +2,28 @@
 
 package io.github.miner7222.halo
 
+import android.content.Intent
 import android.content.res.Resources
-import android.os.Bundle
 import android.database.ContentObserver
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.os.UserHandle
 import android.provider.Settings
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.TextView
-import androidx.preference.PreferenceManager
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceCategory
+import androidx.preference.PreferenceGroupAdapter
+import androidx.preference.PreferenceManager
 import androidx.preference.PreferenceViewHolder
 import androidx.preference.SwitchPreferenceCompat
+import androidx.recyclerview.widget.RecyclerView
 import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity
 import com.android.settingslib.widget.FooterPreference
 import com.android.settingslib.widget.MainSwitchPreference
@@ -34,6 +41,13 @@ class SettingsActivity : CollapsingToolbarBaseActivity() {
         if (supportFragmentManager.findFragmentById(frame) == null) {
             supportFragmentManager.beginTransaction().add(frame, SettingsFragment()).commit()
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val frame = com.android.settingslib.collapsingtoolbar.R.id.content_frame
+        (supportFragmentManager.findFragmentById(frame) as? SettingsFragment)?.showResult(intent)
     }
 
     // The base class reapplies its own theme on every call, so the dialog overlay goes on last.
@@ -171,6 +185,24 @@ class SettingsFragment : SettingsBasePreferenceFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         listView?.let { ContentWidth.constrain(it) }
+        if (savedInstanceState == null) showResult(requireActivity().intent)
+    }
+
+    fun showResult(intent: Intent) {
+        val key = HaloSearchIndexablesProvider.preferenceKey(
+            intent.getStringExtra(":settings:fragment_args_key")
+        ) ?: return
+        val list = listView ?: return
+        list.post {
+            if (!list.isAttachedToWindow) return@post
+            val adapter = list.adapter as? PreferenceGroupAdapter ?: return@post
+            val position = adapter.getPreferenceAdapterPosition(key)
+            if (position == RecyclerView.NO_POSITION) return@post
+            list.scrollToPosition(position)
+            val highlight = SearchHighlight(list, position)
+            list.addItemDecoration(highlight)
+            list.postDelayed({ list.removeItemDecoration(highlight) }, HIGHLIGHT_MS)
+        }
     }
 
     // Moving a colour keeps the slots in place and shifts the colours between them.
@@ -200,6 +232,32 @@ class SettingsFragment : SettingsBasePreferenceFragment() {
         requireContext().contentResolver.unregisterContentObserver(reactiveObserver)
         RingController.preferences.unregisterOnSharedPreferenceChangeListener(colourListener)
         super.onStop()
+    }
+}
+
+private const val HIGHLIGHT_MS = 1200L
+
+// Draw over the row without pressing a switch or changing a slider.
+private class SearchHighlight(
+    list: RecyclerView,
+    private val position: Int,
+) : RecyclerView.ItemDecoration() {
+    private val start = SystemClock.uptimeMillis()
+    private val radius = 16f * list.resources.displayMetrics.density
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val accent = TypedValue()
+        list.context.theme.resolveAttribute(android.R.attr.colorAccent, accent, true)
+        color = accent.data
+    }
+
+    override fun onDrawOver(canvas: Canvas, parent: RecyclerView, state: RecyclerView.State) {
+        val row = parent.findViewHolderForAdapterPosition(position)?.itemView ?: return
+        val remaining = start + HIGHLIGHT_MS - SystemClock.uptimeMillis()
+        if (remaining <= 0) return
+        paint.alpha = (48 * remaining / HIGHLIGHT_MS).toInt()
+        canvas.drawRoundRect(row.x, row.y, row.x + row.width, row.y + row.height,
+            radius, radius, paint)
+        parent.postInvalidateOnAnimation()
     }
 }
 
