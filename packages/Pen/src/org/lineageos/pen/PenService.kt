@@ -50,7 +50,7 @@ class PenService : Service() {
     private val inputManager by lazy { getSystemService(InputManager::class.java) }
     private val bluetoothManager by lazy { getSystemService(BluetoothManager::class.java) }
     private val powerManager by lazy { getSystemService(PowerManager::class.java) }
-    private val tail by lazy { PenTailButton(this, handler) { false } }
+    private val tail by lazy { PenTailButton(this, handler) { cap.gameBlocksPen() } }
     private val cap by lazy { PenRefreshRateCap(this, handler) }
     private val gattSessions by lazy { PenGattSessions(this) }
     private val accessory by lazy { PenAccessory() }
@@ -172,7 +172,7 @@ class PenService : Service() {
             val address = PenInfo.parseAddress(event.get("MAC"))
             val info = PenInfo.parse(event.get("INFO"), event.get("MAC"))
             handler.post {
-                if (destroyed) return@post
+                if (destroyed || cap.gameBlocksPen()) return@post
                 // A bonded pen can touch a dark screen before an identity report.
                 if (address != null) reconnectPen(address)
                 // Timing/status events need not contain a valid identity report.
@@ -435,10 +435,12 @@ class PenService : Service() {
     // Runs on the policy thread; never blocks the service or input callbacks.
     private fun sendPenState() {
         val handler = policyHandler ?: return
-        val value = synchronized(policyLock) { lastPenState }
-        if (touchPolicy != null && reportedPenState == value) {
-            synchronized(policyLock) { policySendPending = false }
-            return
+        val value = synchronized(policyLock) {
+            if (touchPolicy != null && reportedPenState == lastPenState) {
+                policySendPending = false
+                return
+            }
+            lastPenState
         }
         var policy = touchPolicy
         if (policy == null) {
@@ -637,7 +639,7 @@ class PenService : Service() {
                     val data = record.getManufacturerSpecificData(0x02c5) ?: return
                     val info = PenInfo.fromAdvertisement(data) ?: return
                     handler.post {
-                        if (discoveryCallback !== this ||
+                        if (discoveryCallback !== this || cap.gameBlocksPen() ||
                             (pen?.address == info.address && pen?.bleSupported == true)) return@post
                         pen = info
                         selectPenType(info)
@@ -678,7 +680,7 @@ class PenService : Service() {
     }
 
     private fun requestPairing(info: PenInfo, address: String) {
-        if (pairing || isBonded(address)) return
+        if (pairing || isBonded(address) || cap.gameBlocksPen()) return
         stopDiscovery()
         cancelOffer()
         pairingAddress = address
