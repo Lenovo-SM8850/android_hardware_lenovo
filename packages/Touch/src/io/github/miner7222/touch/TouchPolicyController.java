@@ -5,6 +5,8 @@
 package io.github.miner7222.touch;
 
 import android.app.ActivityManager;
+import android.app.ActivityTaskManager;
+import android.app.TaskStackListener;
 import android.content.BroadcastReceiver;
 import android.content.ContentResolver;
 import android.content.Context;
@@ -21,6 +23,9 @@ import android.provider.Settings;
 import android.util.Log;
 import android.view.Display;
 
+import java.util.Arrays;
+import java.util.List;
+
 import lineageos.providers.LineageSettings;
 import lineageos.hardware.LineageHardwareManager;
 
@@ -28,8 +33,7 @@ import vendor.lenovo.hardware.touchpolicy.ITouchPolicy;
 import vendor.lenovo.hardware.touchpolicy.ITouchPolicyCallback;
 import vendor.lenovo.hardware.touchpolicy.TouchSessionConfig;
 
-// Applies the game touch policy through the touch policy HAL.
-// GameSpace publishes the fullscreen session; this class owns every value decision.
+// GameSpace sessions take precedence over the foreground handwriting app.
 final class TouchPolicyController {
     private static final String TAG = "LenovoTouchPolicy";
 
@@ -43,6 +47,8 @@ final class TouchPolicyController {
     private static final String KEY_MOVE_MIN = "touch_sensitivity_move_min";
     private static final String KEY_RESTORE_POLLING = "touch_sensitivity_high_polling_restore";
 
+    private static final String KEY_PALM_PACKAGES = "pen_palm_rejection_custom_packages";
+    private static final int HANDWRITING_MODE = 1;
     private static final int DEFAULT_TAP = 11;
     private static final int DEFAULT_MOVE = 4;
     private static final int MAX_MOVE = 6;
@@ -57,6 +63,25 @@ final class TouchPolicyController {
     private final PenDeviceGate mPenGate;
     private final LineageHardwareManager mHardware;
     private final int mMoveMin;
+    private final Runnable mFocusUpdate = this::update;
+    private final Runnable mRegisterTasks = this::registerTasks;
+    private final TaskStackListener mTasks = new TaskStackListener() {
+        @Override
+        public void onTaskStackChanged() {
+            mHandler.removeCallbacks(mFocusUpdate);
+            mHandler.post(mFocusUpdate);
+        }
+
+        @Override
+        public void onTaskFocusChanged(int taskId, boolean focused) {
+            onTaskStackChanged();
+        }
+
+        @Override
+        public void onTaskMovedToFront(ActivityManager.RunningTaskInfo task) {
+            onTaskStackChanged();
+        }
+    };
 
     private ITouchPolicy mHal;
     private IBinder mHalBinder;
@@ -186,7 +211,10 @@ final class TouchPolicyController {
                 LineageSettings.System.getUriFor(
                         LineageSettings.System.HIGH_TOUCH_POLLING_RATE_ENABLE),
                 false, mPollingObserver, UserHandle.USER_ALL);
+        mResolver.registerContentObserver(Settings.System.getUriFor(KEY_PALM_PACKAGES), false,
+                mObserver, UserHandle.USER_ALL);
         mDisplayManager.registerDisplayListener(mDisplayListener, mHandler);
+        mHandler.post(mRegisterTasks);
         IntentFilter screenFilter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
         screenFilter.addAction(Intent.ACTION_SCREEN_ON);
         screenFilter.addAction(Intent.ACTION_USER_SWITCHED);
@@ -202,6 +230,13 @@ final class TouchPolicyController {
     }
 
     void stop() {
+        mHandler.removeCallbacks(mRegisterTasks);
+        try {
+            ActivityTaskManager.getService().unregisterTaskStackListener(mTasks);
+        } catch (RemoteException e) {
+            Log.w(TAG, "Cannot unregister the task listener", e);
+        }
+        mHandler.removeCallbacks(mFocusUpdate);
         mResolver.unregisterContentObserver(mObserver);
         mResolver.unregisterContentObserver(mPollingObserver);
         mDisplayManager.unregisterDisplayListener(mDisplayListener);
@@ -215,6 +250,31 @@ final class TouchPolicyController {
                 Log.w(TAG, "Cannot unregister the pen callback", e);
             }
         }
+    }
+
+    private void registerTasks() {
+        try {
+            ActivityTaskManager.getService().registerTaskStackListener(mTasks);
+            mHandler.post(mFocusUpdate);
+        } catch (RemoteException | RuntimeException e) {
+            Log.w(TAG, "Cannot register the task listener", e);
+            mHandler.postDelayed(mRegisterTasks, RETRY_MAX_MS);
+        }
+    }
+
+    private boolean isWritingApp(int user) {
+        Display display = mDisplayManager.getDisplay(Display.DEFAULT_DISPLAY);
+        if (display == null || display.getState() != Display.STATE_ON) return false;
+        List<ActivityManager.RunningTaskInfo> tasks = ActivityTaskManager.getInstance()
+                .getTasks(1, false, false, Display.DEFAULT_DISPLAY);
+        if (tasks.isEmpty()) return false;
+        ActivityManager.RunningTaskInfo task = tasks.get(0);
+        if (task.userId != user || !task.isVisible || task.topActivity == null) return false;
+        String pkg = task.topActivity.getPackageName();
+        if (Arrays.asList(mContext.getResources().getStringArray(
+                R.array.config_penPalmPackages)).contains(pkg)) return true;
+        String extra = Settings.System.getStringForUser(mResolver, KEY_PALM_PACKAGES, user);
+        return extra != null && Arrays.asList(extra.split("[^a-zA-Z0-9_.]+")).contains(pkg);
     }
 
     private int currentUser() {
@@ -299,10 +359,21 @@ final class TouchPolicyController {
         }
         if (mScreenOff) return;
         final String session = Settings.Secure.getStringForUser(mResolver, KEY_SESSION, user);
-        final boolean active = session != null && !session.isEmpty();
-        if (!active) {
-            if (mSessionActive || mNeedsSync || mJournaled) endSession();
-            return;
+        final boolean game = session != null && !session.isEmpty();
+        if (!game) {
+            final boolean writing;
+            try {
+                writing = isWritingApp(user);
+            } catch (RuntimeException e) {
+                Log.w(TAG, "Cannot determine the foreground writing app", e);
+                if (mSessionActive || mNeedsSync || mJournaled) endSession();
+                scheduleRetry();
+                return;
+            }
+            if (!writing) {
+                if (mSessionActive || mNeedsSync || mJournaled) endSession();
+                return;
+            }
         }
         ITouchPolicy hal = hal();
         if (hal == null) {
@@ -310,16 +381,17 @@ final class TouchPolicyController {
             scheduleRetry();
             return;
         }
-        final int tap = clamp(
+        // Handwriting keeps idle tap and edge values and needs pen-compatible polling.
+        final int tap = !game ? 0 : clamp(
                 Settings.Secure.getIntForUser(mResolver, KEY_TAP, DEFAULT_TAP, user), 1, 21);
-        final int move = clamp(
+        final int move = !game ? HANDWRITING_MODE : clamp(
                 Settings.Secure.getIntForUser(mResolver, KEY_MOVE, DEFAULT_MOVE, user),
                 mMoveMin, MAX_MOVE);
-        final int edge = clamp(
+        final int edge = !game ? 0 : clamp(
                 Settings.Secure.getIntForUser(mResolver, KEY_EDGE, DEFAULT_EDGE, user), 0, 3);
-        final boolean penInput =
+        final boolean penInput = !game ||
                 Settings.Secure.getIntForUser(mResolver, KEY_PEN_INPUT, 0, user) == 1;
-        final boolean highPollingOn =
+        final boolean highPollingOn = game &&
                 Settings.Secure.getIntForUser(mResolver, KEY_HIGH_POLLING, 1, user) == 1;
         final int highPolling = !penInput && highPollingOn ? 1 : 0;
         final int pollingFeature = LineageHardwareManager.FEATURE_HIGH_TOUCH_POLLING_RATE;
@@ -329,7 +401,10 @@ final class TouchPolicyController {
                 mHardware.get(pollingFeature) != (highPolling == 1);
         if (changed) {
             mNeedsSync = true;
-            journalHighPolling(user);
+            if (!journalHighPolling(user)) {
+                scheduleRetry();
+                return;
+            }
             // Game parameters depend on the report rate, even on a same-value resend.
             if (!applyHighPolling(user, highPolling)) return;
             try {
@@ -408,13 +483,15 @@ final class TouchPolicyController {
         }
     }
 
-    private void journalHighPolling(int user) {
-        if (mJournaled) return;
+    private boolean journalHighPolling(int user) {
+        if (mJournaled) return true;
         mRestorePolling = LineageSettings.System.getIntForUser(mResolver,
                 LineageSettings.System.HIGH_TOUCH_POLLING_RATE_ENABLE, 0, user);
-        Settings.Secure.putIntForUser(mResolver, KEY_RESTORE_POLLING, mRestorePolling, user);
+        if (!Settings.Secure.putIntForUser(mResolver, KEY_RESTORE_POLLING,
+                mRestorePolling, user)) return false;
         mJournalUser = user;
         mJournaled = true;
+        return true;
     }
 
     private boolean restoreHighPolling() {
