@@ -2,7 +2,10 @@
 
 android_app {
     name: "LenovoLegionHalo",
-    srcs: ["src/**/*.kt"],
+    srcs: [
+        "src/**/*.kt",
+        ":lenovo-settings-content-width",
+    ],
     resource_dirs: ["res"],
     certificate: "platform",
     platform_apis: true,

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-package io.github.miner7222.halo
+package io.github.miner7222.settings
 
 import android.content.res.Configuration
 import android.view.View

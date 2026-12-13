@@ -24,6 +24,7 @@ import com.android.settingslib.widget.SettingsBasePreferenceFragment
 import com.android.settingslib.widget.SliderPreference
 import com.android.settingslib.widget.UntitledPreferenceCategory
 import com.google.android.material.slider.LabelFormatter
+import io.github.miner7222.settings.ContentWidth
 
 class SettingsActivity : CollapsingToolbarBaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
