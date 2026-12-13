@@ -5,36 +5,40 @@
 
 cc_binary {
     name: "vendor.lineage.touch-service.lenovo",
-    enabled: select(soong_config_variable("lenovotouch", "high_touch_polling_rate"), {
-        true: true,
-        default: false,
-    }),
-    vintf_fragments: select(soong_config_variable("lenovotouch", "high_touch_polling_rate"), {
-        true: [
-            "vendor.lineage.touch-service.lenovo.xml",
-            "vendor.lenovo.hardware.touchpolicy.xml",
-        ],
-        default: [],
-    }),
     vendor: true,
     relative_install_path: "hw",
-    init_rc: ["vendor.lineage.touch-service.lenovo.rc"],
+    init_rc: select(soong_config_variable("lenovotouch", "high_touch_polling_rate"), {
+        true: ["vendor.lineage.touch-service.lenovo.rc"],
+        default: ["vendor.lineage.touch-service.lenovo-policy.rc"],
+    }),
+    vintf_fragments: ["vendor.lenovo.hardware.touchpolicy.xml"] +
+        select(soong_config_variable("lenovotouch", "high_touch_polling_rate"), {
+            true: ["vendor.lineage.touch-service.lenovo.xml"],
+            default: [],
+        }),
     srcs: [
-        "HighTouchPollingRate.cpp",
         "TouchPolicy.cpp",
         "service.cpp",
-    ],
+    ] + select(soong_config_variable("lenovotouch", "high_touch_polling_rate"), {
+        true: ["HighTouchPollingRate.cpp"],
+        default: [],
+    }),
     shared_libs: [
         "libbase",
         "libbinder_ndk",
         "vendor.lenovo.hardware.touchpolicy-V1-ndk",
-        "vendor.lineage.touch-V1-ndk",
-    ],
+    ] + select(soong_config_variable("lenovotouch", "high_touch_polling_rate"), {
+        true: ["vendor.lineage.touch-V1-ndk"],
+        default: [],
+    }),
     cflags: [
         "-Wall",
         "-Wextra",
         "-Werror",
-    ] + select(soong_config_variable("lenovotouch", "high_report_rate_node"), {
+    ] + select(soong_config_variable("lenovotouch", "high_touch_polling_rate"), {
+        true: ["-DENABLE_HTPR"],
+        default: [],
+    }) + select(soong_config_variable("lenovotouch", "high_report_rate_node"), {
         any @ value: ["-DHIGH_REPORT_RATE_NODE=\"" + value + "\""],
         default: [],
     }) + select(soong_config_variable("lenovotouch", "high_report_rate_enable"), {

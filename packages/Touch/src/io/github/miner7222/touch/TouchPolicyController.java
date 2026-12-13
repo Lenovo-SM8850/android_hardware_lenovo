@@ -32,6 +32,7 @@ import lineageos.hardware.LineageHardwareManager;
 import vendor.lenovo.hardware.touchpolicy.ITouchPolicy;
 import vendor.lenovo.hardware.touchpolicy.ITouchPolicyCallback;
 import vendor.lenovo.hardware.touchpolicy.TouchSessionConfig;
+import vendor.lineage.touch.IHighTouchPollingRate;
 
 // GameSpace sessions take precedence over the foreground handwriting app.
 final class TouchPolicyController {
@@ -62,6 +63,8 @@ final class TouchPolicyController {
     private final Handler mHandler;
     private final PenDeviceGate mPenGate;
     private final LineageHardwareManager mHardware;
+    private final boolean mHasHighPolling =
+            ServiceManager.isDeclared(IHighTouchPollingRate.DESCRIPTOR + "/default");
     private final int mMoveMin;
     private final Runnable mFocusUpdate = this::update;
     private final Runnable mRegisterTasks = this::registerTasks;
@@ -207,10 +210,12 @@ final class TouchPolicyController {
             mResolver.registerContentObserver(Settings.Secure.getUriFor(key), false, mObserver,
                     UserHandle.USER_ALL);
         }
-        mResolver.registerContentObserver(
-                LineageSettings.System.getUriFor(
-                        LineageSettings.System.HIGH_TOUCH_POLLING_RATE_ENABLE),
-                false, mPollingObserver, UserHandle.USER_ALL);
+        if (mHasHighPolling) {
+            mResolver.registerContentObserver(
+                    LineageSettings.System.getUriFor(
+                            LineageSettings.System.HIGH_TOUCH_POLLING_RATE_ENABLE),
+                    false, mPollingObserver, UserHandle.USER_ALL);
+        }
         mResolver.registerContentObserver(Settings.System.getUriFor(KEY_PALM_PACKAGES), false,
                 mObserver, UserHandle.USER_ALL);
         mDisplayManager.registerDisplayListener(mDisplayListener, mHandler);
@@ -238,7 +243,7 @@ final class TouchPolicyController {
         }
         mHandler.removeCallbacks(mFocusUpdate);
         mResolver.unregisterContentObserver(mObserver);
-        mResolver.unregisterContentObserver(mPollingObserver);
+        if (mHasHighPolling) mResolver.unregisterContentObserver(mPollingObserver);
         mDisplayManager.unregisterDisplayListener(mDisplayListener);
         mContext.unregisterReceiver(mScreenReceiver);
         ITouchPolicy hal = mHal;
@@ -391,22 +396,23 @@ final class TouchPolicyController {
                 Settings.Secure.getIntForUser(mResolver, KEY_EDGE, DEFAULT_EDGE, user), 0, 3);
         final boolean penInput = !game ||
                 Settings.Secure.getIntForUser(mResolver, KEY_PEN_INPUT, 0, user) == 1;
-        final boolean highPollingOn = game &&
+        final boolean highPollingOn = mHasHighPolling && game &&
                 Settings.Secure.getIntForUser(mResolver, KEY_HIGH_POLLING, 1, user) == 1;
         final int highPolling = !penInput && highPollingOn ? 1 : 0;
         final int pollingFeature = LineageHardwareManager.FEATURE_HIGH_TOUCH_POLLING_RATE;
         final boolean changed = mNeedsSync || !mSessionActive || tap != mAppliedTap ||
                 move != mAppliedMove || edge != mAppliedEdge ||
-                penInput != mAppliedPenInput || highPolling != mAppliedHighPolling ||
-                mHardware.get(pollingFeature) != (highPolling == 1);
+                penInput != mAppliedPenInput ||
+                (mHasHighPolling && (highPolling != mAppliedHighPolling ||
+                        mHardware.get(pollingFeature) != (highPolling == 1)));
         if (changed) {
             mNeedsSync = true;
-            if (!journalHighPolling(user)) {
+            if (mHasHighPolling && !journalHighPolling(user)) {
                 scheduleRetry();
                 return;
             }
             // Game parameters depend on the report rate, even on a same-value resend.
-            if (!applyHighPolling(user, highPolling)) return;
+            if (mHasHighPolling && !applyHighPolling(user, highPolling)) return;
             try {
                 TouchSessionConfig config = new TouchSessionConfig();
                 config.tapSensitivity = tap;
@@ -499,10 +505,12 @@ final class TouchPolicyController {
         if (!LineageSettings.System.putIntForUser(mResolver,
                 LineageSettings.System.HIGH_TOUCH_POLLING_RATE_ENABLE,
                 mRestorePolling, mJournalUser)) return false;
-        final int feature = LineageHardwareManager.FEATURE_HIGH_TOUCH_POLLING_RATE;
-        mHardware.set(feature, mRestorePolling == 1);
-        if (mHardware.get(feature) != (mRestorePolling == 1)) return false;
-        Log.d(TAG, "Restored report rate=" + mRestorePolling);
+        if (mHasHighPolling) {
+            final int feature = LineageHardwareManager.FEATURE_HIGH_TOUCH_POLLING_RATE;
+            mHardware.set(feature, mRestorePolling == 1);
+            if (mHardware.get(feature) != (mRestorePolling == 1)) return false;
+            Log.d(TAG, "Restored report rate=" + mRestorePolling);
+        }
         if (!Settings.Secure.putIntForUser(mResolver, KEY_RESTORE_POLLING, -1,
                 mJournalUser)) return false;
         mJournaled = false;
