@@ -15,7 +15,6 @@ cc_binary {
         "-Wextra",
         "-Werror",
     ],
-    header_libs: ["libcutils_headers"],
     srcs: [
         "LenovoPen.cpp",
         "service.cpp",

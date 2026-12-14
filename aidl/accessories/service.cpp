@@ -10,7 +10,6 @@
 #include <android-base/logging.h>
 #include <android/binder_manager.h>
 #include <android/binder_process.h>
-#include <cutils/android_filesystem_config.h>
 
 using aidl::vendor::lenovo::hardware::pen::BnPen;
 using aidl::vendor::lineage::accessories::Accessories;
@@ -22,9 +21,6 @@ class PenExtension final : public BnPen {
 
     ndk::ScopedAStatus update(const std::string& address, const std::string& name, int32_t level,
                               bool connect) override {
-        if (AIBinder_getCallingUid() != AID_SYSTEM) {
-            return ndk::ScopedAStatus::fromExceptionCode(EX_SECURITY);
-        }
         if ((connect && address.empty()) || level < -1 || level > 100) {
             return ndk::ScopedAStatus::fromExceptionCode(EX_ILLEGAL_ARGUMENT);
         }
