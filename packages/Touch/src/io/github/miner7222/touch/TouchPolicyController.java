@@ -7,6 +7,7 @@ package io.github.miner7222.touch;
 import android.app.ActivityManager;
 import android.app.ActivityTaskManager;
 import android.app.TaskStackListener;
+import android.app.WindowConfiguration;
 import android.content.BroadcastReceiver;
 import android.content.ContentResolver;
 import android.content.Context;
@@ -54,6 +55,8 @@ final class TouchPolicyController {
     private static final int DEFAULT_MOVE = 4;
     private static final int MAX_MOVE = 6;
     private static final int DEFAULT_EDGE = 1;
+    private static final int GAME_TASK_SCAN = 10;
+    private static final long SESSION_RECHECK_MS = 3000;
     private static final long RETRY_MIN_MS = 1000;
     private static final long RETRY_MAX_MS = 30000;
 
@@ -84,6 +87,16 @@ final class TouchPolicyController {
         public void onTaskMovedToFront(ActivityManager.RunningTaskInfo task) {
             onTaskStackChanged();
         }
+
+        @Override
+        public void onTaskMovedToBack(ActivityManager.RunningTaskInfo task) {
+            onTaskStackChanged();
+        }
+
+        @Override
+        public void onTaskRemoved(int taskId) {
+            onTaskStackChanged();
+        }
     };
 
     private ITouchPolicy mHal;
@@ -102,8 +115,10 @@ final class TouchPolicyController {
     private int mAppliedHighPolling = -1;
     private boolean mScreenOff;
     private boolean mForceEnd;
+    private boolean mSessionIgnored;
     private long mRetryDelayMs = RETRY_MIN_MS;
     private final Runnable mRetry = this::update;
+    private final Runnable mSessionRecheck = this::update;
 
     private final ITouchPolicyCallback.Stub mCallback = new ITouchPolicyCallback.Stub() {
         @Override
@@ -236,6 +251,7 @@ final class TouchPolicyController {
 
     void stop() {
         mHandler.removeCallbacks(mRegisterTasks);
+        mHandler.removeCallbacks(mSessionRecheck);
         try {
             ActivityTaskManager.getService().unregisterTaskStackListener(mTasks);
         } catch (RemoteException e) {
@@ -280,6 +296,26 @@ final class TouchPolicyController {
                 R.array.config_penPalmPackages)).contains(pkg)) return true;
         String extra = Settings.System.getStringForUser(mResolver, KEY_PALM_PACKAGES, user);
         return extra != null && Arrays.asList(extra.split("[^a-zA-Z0-9_.]+")).contains(pkg);
+    }
+
+    // True when a visible fullscreen task of the user belongs to the package. A floating
+    // window above the game must not end the session, so the task need not be on top.
+    private boolean isGameOnScreen(String pkg, int user) {
+        Display display = mDisplayManager.getDisplay(Display.DEFAULT_DISPLAY);
+        if (display == null || display.getState() != Display.STATE_ON) return false;
+        List<ActivityManager.RunningTaskInfo> tasks = ActivityTaskManager.getInstance()
+                .getTasks(GAME_TASK_SCAN, false, false, Display.DEFAULT_DISPLAY);
+        for (ActivityManager.RunningTaskInfo task : tasks) {
+            if (task.userId != user || !task.isVisible ||
+                    task.getWindowingMode() != WindowConfiguration.WINDOWING_MODE_FULLSCREEN) {
+                continue;
+            }
+            if ((task.topActivity != null && pkg.equals(task.topActivity.getPackageName())) ||
+                    (task.baseActivity != null && pkg.equals(task.baseActivity.getPackageName()))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private int currentUser() {
@@ -364,17 +400,28 @@ final class TouchPolicyController {
         }
         if (mScreenOff) return;
         final String session = Settings.Secure.getStringForUser(mResolver, KEY_SESSION, user);
-        final boolean game = session != null && !session.isEmpty();
+        final boolean sessionSet = session != null && !session.isEmpty();
+        final boolean game;
+        boolean writing = false;
+        try {
+            game = sessionSet && isGameOnScreen(session, user);
+            if (!game) writing = isWritingApp(user);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Cannot determine the foreground app", e);
+            if (mSessionActive || mNeedsSync || mJournaled) endSession();
+            scheduleRetry();
+            return;
+        }
+        // A stale key must not outlive the game. Task changes re-run this check, but a task
+        // can become visible without one, so poll while a published session is ignored.
+        final boolean ignored = sessionSet && !game;
+        mHandler.removeCallbacks(mSessionRecheck);
+        if (ignored) mHandler.postDelayed(mSessionRecheck, SESSION_RECHECK_MS);
+        if (ignored != mSessionIgnored) {
+            mSessionIgnored = ignored;
+            if (ignored) Log.i(TAG, "Ignoring session " + session + "; the game is not on screen");
+        }
         if (!game) {
-            final boolean writing;
-            try {
-                writing = isWritingApp(user);
-            } catch (RuntimeException e) {
-                Log.w(TAG, "Cannot determine the foreground writing app", e);
-                if (mSessionActive || mNeedsSync || mJournaled) endSession();
-                scheduleRetry();
-                return;
-            }
             if (!writing) {
                 if (mSessionActive || mNeedsSync || mJournaled) endSession();
                 return;
