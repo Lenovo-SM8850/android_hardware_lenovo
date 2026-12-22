@@ -168,6 +168,8 @@ public class DolbyVisionService extends Service {
         channel.enableLights(false);
         channel.setShowBadge(false);
         mNotificationManager.createNotificationChannel(channel);
+        // One that an earlier process left behind; connect() posts it again during playback.
+        mNotificationManager.cancel(PQ_NOTIFICATION_ID);
         registerReceiver(
                 mPqModeReceiver,
                 new IntentFilter(ACTION_SET_PQ_MODE),
