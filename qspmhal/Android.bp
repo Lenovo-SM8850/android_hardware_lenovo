@@ -24,3 +24,21 @@ cc_binary {
         integer_overflow: true,
     },
 }
+
+cc_library_shared {
+    name: "libtrigger-handler",
+    system_ext_specific: true,
+    compile_multilib: "64",
+    srcs: ["trigger_handler.cpp"],
+    shared_libs: [
+        "libbase",
+        "libbinder_ndk",
+        "liblog",
+        "vendor.qti.qspmhal-V1-ndk",
+    ],
+    cflags: [
+        "-Wall",
+        "-Werror",
+        "-fvisibility=hidden",
+    ],
+}
