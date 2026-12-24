@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: Apache-2.0
+
+cc_library_shared {
+    name: "libsoc_helper",
+    vendor: true,
+    compile_multilib: "64",
+    srcs: ["SocHelper.cpp"],
+    shared_libs: ["libcutils"],
+    sanitize: {
+        cfi: true,
+    },
+}
