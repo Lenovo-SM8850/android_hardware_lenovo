@@ -44,3 +44,31 @@ cc_binary {
         integer_overflow: true,
     },
 }
+
+cc_library_shared {
+    name: "libwfduibcinterface",
+    system_ext_specific: true,
+    compile_multilib: "64",
+    srcs: ["UIBCInterface.cpp"],
+    shared_libs: [
+        "//vendor/lenovo/sm8850-common:libwfduibcsinkinterface",
+        "//vendor/lenovo/sm8850-common:libwfduibcsrcinterface",
+    ],
+    sanitize: {
+        cfi: true,
+    },
+}
+
+cc_library_shared {
+    name: "libwfduibcinterface_vendor",
+    vendor: true,
+    compile_multilib: "64",
+    srcs: ["UIBCInterface.cpp"],
+    shared_libs: [
+        "//vendor/lenovo/sm8850-common:libwfduibcsinkinterface_vendor",
+        "//vendor/lenovo/sm8850-common:libwfduibcsrcinterface_vendor",
+    ],
+    sanitize: {
+        cfi: true,
+    },
+}
