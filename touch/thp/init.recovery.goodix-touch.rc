@@ -10,7 +10,6 @@ service goodix.thpd.recovery /system/bin/thpd-goodix-recovery
     seclabel u:r:recovery:s0
 
 on post-fs-data
-    mkdir /system/etc/thp-recovery 0755 root root
     wait /dev/thp 10
     wait /dev/input_agent 10
     restorecon /dev/thp /dev/input_agent
