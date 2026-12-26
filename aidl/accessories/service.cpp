@@ -10,6 +10,7 @@
 #include <android-base/logging.h>
 #include <android/binder_manager.h>
 #include <android/binder_process.h>
+#include <cstdlib>
 
 using aidl::vendor::lenovo::hardware::pen::BnPen;
 using aidl::vendor::lineage::accessories::Accessories;

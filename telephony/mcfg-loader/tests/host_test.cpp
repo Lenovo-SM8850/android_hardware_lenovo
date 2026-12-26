@@ -174,6 +174,7 @@ int diag_callback_send_data(int, unsigned char* request, int length) {
 #include <algorithm>
 #include <functional>
 #include <iostream>
+#include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <cstdio>

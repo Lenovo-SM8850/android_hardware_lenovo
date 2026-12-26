@@ -2,6 +2,8 @@
 #include "EfsClient.h"
 #include "EfsDiagnostics.h"
 #include <algorithm>
+#include <functional>
+#include <optional>
 #include <stdexcept>
 
 namespace mcfg {

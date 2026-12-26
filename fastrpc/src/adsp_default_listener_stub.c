@@ -4,6 +4,7 @@
 #ifndef _ADSP_DEFAULT_LISTENER_STUB_H
 #define _ADSP_DEFAULT_LISTENER_STUB_H
 #include "adsp_default_listener.h"
+#include <string.h>
 #ifndef _QAIC_ENV_H
 #define _QAIC_ENV_H
 

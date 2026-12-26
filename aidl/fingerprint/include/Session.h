@@ -21,6 +21,8 @@
 
 #include "thread/WorkerThread.h"
 
+#include <atomic>
+
 namespace aidl::android::hardware::biometrics::fingerprint {
 
 namespace common = aidl::android::hardware::biometrics::common;

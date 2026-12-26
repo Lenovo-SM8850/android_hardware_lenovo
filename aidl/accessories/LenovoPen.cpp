@@ -2,6 +2,9 @@
 
 #include "LenovoPen.h"
 
+#include <mutex>
+#include <optional>
+
 namespace aidl::vendor::lineage::accessories {
 
 LenovoPen::LenovoPen() {

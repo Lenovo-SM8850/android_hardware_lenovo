@@ -9,6 +9,8 @@
 #include <android-base/logging.h>
 #include <media/stagefright/foundation/MediaDefs.h>
 #include <qti-audio/PlatformConverter.h>
+#include <algorithm>
+#include <functional>
 
 using ::aidl::android::media::audio::common::AudioChannelLayout;
 using ::aidl::android::media::audio::common::AudioDeviceAddress;

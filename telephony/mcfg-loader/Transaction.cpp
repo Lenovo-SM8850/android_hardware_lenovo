@@ -6,6 +6,8 @@
 #include <unistd.h>
 #include <cerrno>
 #include <chrono>
+#include <functional>
+#include <optional>
 
 namespace mcfg {
 TransactionLock::TransactionLock(const std::string& directory) : directory_(directory) {

@@ -34,6 +34,8 @@
 #include <assert.h>
 #include <chrono>
 #include <dirent.h>
+#include <cstring>
+#include <mutex>
 #include <regex>
 #include <stdio.h>
 #include <sys/eventfd.h>

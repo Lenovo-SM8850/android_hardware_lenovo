@@ -29,6 +29,7 @@
 #include <android/binder_process.h>
 #include <android-base/properties.h>
 #include <system/audio_config.h>
+#include <cstdlib>
 
 /** Default name of effect configuration file. */
 static const char* kDefaultConfigName = "audio_effects_config.xml";

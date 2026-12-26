@@ -4,6 +4,7 @@
 #ifndef FASTRPC_INTERNAL_H
 #define FASTRPC_INTERNAL_H
 
+#include <string.h>
 #include <errno.h>
 #include <stdbool.h>
 #include <semaphore.h>

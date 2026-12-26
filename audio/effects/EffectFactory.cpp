@@ -21,8 +21,12 @@
  */
 
 #include <dlfcn.h>
+#include <algorithm>
+#include <functional>
 #include <iterator>
 #include <memory>
+#include <mutex>
+#include <optional>
 #include <tuple>
 #include <unordered_set>
 #define LOG_TAG "AHAL_EffectFactoryQti"

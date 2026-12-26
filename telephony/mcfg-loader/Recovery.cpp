@@ -2,6 +2,8 @@
 #include "Recovery.h"
 #include "Log.h"
 
+#include <functional>
+
 namespace mcfg {
 int runRecoveryCli(const std::string& mode, uid_t caller, ProfileStore& store,
                    const std::string& directory,

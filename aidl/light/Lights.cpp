@@ -5,6 +5,8 @@
 #include "Lights.h"
 #include "RingEffectEncoder.h"
 
+#include <mutex>
+
 namespace aidl::android::hardware::light {
 namespace {
 constexpr std::array<LightType, 3> kTypes = {LightType::BATTERY, LightType::NOTIFICATIONS,

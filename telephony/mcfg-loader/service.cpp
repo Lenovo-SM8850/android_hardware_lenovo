@@ -11,8 +11,10 @@
 #include <unistd.h>
 #include <atomic>
 #include <chrono>
+#include <functional>
 #include <iostream>
 #include <mutex>
+#include <optional>
 #include <stdexcept>
 #include "Transaction.h"
 #include "Recovery.h"

@@ -2,6 +2,8 @@
 #pragma once
 
 #include <aidl/vendor/lineage/accessories/Accessory.h>
+#include <mutex>
+#include <optional>
 
 namespace aidl::vendor::lineage::accessories {
 

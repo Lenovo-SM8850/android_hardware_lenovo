@@ -46,9 +46,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <mutex>
 #include <string>
 #include <sys/ioctl.h>
 #include <unistd.h>
+#include <thread>
 #include <utility>
 
 #include "Vibrator.h"

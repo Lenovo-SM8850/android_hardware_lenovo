@@ -24,6 +24,8 @@
 #include <android-base/logging.h>
 #include <system/audio_effects/audio_effects_conf.h>
 #include <system/audio_effects/effect_uuid.h>
+#include <cstring>
+#include <functional>
 #include <optional>
 #include <string>
 

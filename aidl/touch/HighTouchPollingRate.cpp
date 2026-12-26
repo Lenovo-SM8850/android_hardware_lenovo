@@ -10,6 +10,7 @@
 #include <android-base/file.h>
 #include <android-base/logging.h>
 #include <android-base/strings.h>
+#include <mutex>
 
 namespace {
 constexpr const char* kHighReportRate = HIGH_REPORT_RATE_NODE;

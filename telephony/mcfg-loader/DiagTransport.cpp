@@ -9,8 +9,11 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <algorithm>
 #include <cerrno>
 #include <chrono>
+#include <functional>
+#include <mutex>
 #include <thread>
 
 extern char** environ;

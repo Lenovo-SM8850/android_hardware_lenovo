@@ -16,6 +16,8 @@
 
 #include "thread/WorkerThread.h"
 
+#include <mutex>
+
 namespace aidl::android::hardware::biometrics::fingerprint {
 
 // It's important that mThread is initialized after everything else because it runs a member

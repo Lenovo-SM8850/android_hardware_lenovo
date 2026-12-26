@@ -4,6 +4,7 @@
 #ifndef FASTRPC_INTERNAL_UPSTREAM_H
 #define FASTRPC_INTERNAL_UPSTREAM_H
 
+#include <stdlib.h>
 #include <sys/ioctl.h>
 #include <linux/types.h>
 

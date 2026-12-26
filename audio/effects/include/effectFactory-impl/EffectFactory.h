@@ -23,7 +23,9 @@
 #pragma once
 
 #include <any>
+#include <functional>
 #include <map>
+#include <mutex>
 #include <optional>
 #include <set>
 #include <tuple>

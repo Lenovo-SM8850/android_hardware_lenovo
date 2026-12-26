@@ -21,6 +21,7 @@
  */
 
 #pragma once
+#include <limits>
 #include <string>
 
 #include <aidl/android/hardware/audio/effect/BnEffect.h>

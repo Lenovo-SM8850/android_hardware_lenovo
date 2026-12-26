@@ -11,7 +11,10 @@
 #include <hardware/hardware.h>
 
 #include <array>
+#include <chrono>
 #include <cstdio>
+#include <mutex>
+#include <optional>
 #include <thread>
 
 namespace aidl::android::hardware::biometrics::fingerprint {

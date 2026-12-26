@@ -3,7 +3,9 @@
 #include "Transaction.h"
 #include <grp.h>
 #include <unistd.h>
+#include <functional>
 #include <iostream>
+#include <optional>
 
 namespace {
 // Device acceptance fixture: exercise production journaling while the transport
