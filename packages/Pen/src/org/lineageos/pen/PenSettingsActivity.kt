@@ -4,6 +4,7 @@ package org.lineageos.pen
 import android.bluetooth.BluetoothDevice
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.AsyncTask
 import android.os.Bundle
 import android.os.Handler
@@ -11,7 +12,9 @@ import android.os.Looper
 import android.os.ResultReceiver
 import android.os.UserHandle
 import androidx.preference.ListPreference
+import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
+import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity
 import com.android.settingslib.widget.SettingsBasePreferenceFragment
@@ -40,8 +43,7 @@ class PenSettingsFragment : SettingsBasePreferenceFragment() {
 
     override fun onResume() {
         super.onResume()
-        val device = requireActivity().intent.getParcelableExtra(
-            BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+        val device = penDevice()
         val receiver = object : ResultReceiver(Handler(Looper.getMainLooper())) {
             override fun onReceiveResult(resultCode: Int, resultData: Bundle?) {
                 if (isResumed) showSettings(resultCode)
@@ -59,6 +61,9 @@ class PenSettingsFragment : SettingsBasePreferenceFragment() {
             showSettings(0)
         }
     }
+
+    private fun penDevice() = requireActivity().intent.getParcelableExtra(
+        BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
 
     private fun showSettings(product: Int) {
         val context = requireContext()
@@ -91,6 +96,24 @@ class PenSettingsFragment : SettingsBasePreferenceFragment() {
             })
             if (pro) addTailShortcut(buttons)
         }
+        addDetailsLink(screen)
+    }
+
+    /** Leads back to the device page of the pen, under the name Settings gives that page. */
+    private fun addDetailsLink(screen: PreferenceScreen) {
+        val device = penDevice() ?: return
+        val context = requireContext()
+        val pm = context.packageManager
+        val details = Intent("com.android.settings.BLUETOOTH_DEVICE_DETAIL_SETTINGS")
+        val activity = pm.resolveActivity(details, PackageManager.ResolveInfoFlags.of(
+            PackageManager.MATCH_SYSTEM_ONLY.toLong()))?.activityInfo ?: return
+        details.setClassName(activity.packageName, activity.name).putExtra(
+            ":settings:show_fragment_args",
+            Bundle().apply { putString("device_address", device.address) })
+        screen.addPreference(Preference(context).apply {
+            title = activity.loadLabel(pm)
+            intent = details
+        })
     }
 
     private fun addTailShortcut(buttons: PreferenceCategory) {
