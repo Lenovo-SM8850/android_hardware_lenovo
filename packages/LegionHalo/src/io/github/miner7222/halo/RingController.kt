@@ -46,6 +46,7 @@ object RingController {
     private var lastWriteAt = 0L
     @Volatile var connected = false
         private set
+    private var effectActive: Boolean? = null
     private val applyState = Runnable { apply() }
     private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         refresh()
@@ -66,6 +67,7 @@ object RingController {
         if (UserHandle.myUserId() != UserHandle.USER_SYSTEM) return
         Settings.Secure.putIntForUser(context.contentResolver, ReactiveSettings.AVAILABLE,
             0, UserHandle.USER_SYSTEM)
+        effectChanged(false)
         session = ReactiveSession(context, handler) { refresh() }
         pulses = AudioPulseWorker(handler, { level ->
             pulseLevel = level
@@ -118,6 +120,13 @@ object RingController {
             Settings.Secure.putIntForUser(context.contentResolver, ReactiveSettings.AVAILABLE,
                 if (value) 1 else 0, UserHandle.USER_SYSTEM)
             updateTile()
+        }
+    }
+
+    private fun effectChanged(active: Boolean) {
+        if (effectActive != active && Settings.Secure.putIntForUser(context.contentResolver,
+                ReactiveSettings.EFFECT_ACTIVE, if (active) 1 else 0, UserHandle.USER_SYSTEM)) {
+            effectActive = active
         }
     }
 
@@ -229,6 +238,7 @@ object RingController {
                 lastEffect = key
                 lastWriteAt = SystemClock.uptimeMillis()
             }
+            effectChanged(effect != null)
             connectionChanged(true)
         } catch (exception: Exception) {
             val message = when (exception) {
@@ -251,6 +261,7 @@ object RingController {
         remote = null
         binder = null
         lastEffect = null
+        effectChanged(false)
         connectionChanged(false)
         retryAt = SystemClock.uptimeMillis() + 2000
         handler.removeCallbacks(applyState)
