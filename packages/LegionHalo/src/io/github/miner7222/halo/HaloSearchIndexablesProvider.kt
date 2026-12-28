@@ -39,16 +39,15 @@ class HaloSearchIndexablesProvider : SearchIndexablesProvider() {
 
     companion object {
         private const val PREFIX = "legion_halo_"
-        private val targets = buildMap {
-            put("effect", R.string.effect)
-            put("colours_grid", R.string.colours)
-            put("speed", R.string.speed)
-            put("brightness", R.string.brightness)
-            if (UserHandle.myUserId() == UserHandle.USER_SYSTEM) {
-                put(ReactiveSettings.ENABLED, R.string.react_enabled)
-                put("react_rhythm", R.string.react_rhythm)
-            }
-        }
+        // The page exists only for the system user.
+        private val targets: Map<String, Int> = if (UserHandle.myUserId() != UserHandle.USER_SYSTEM) emptyMap() else mapOf(
+            "effect" to R.string.effect,
+            "colours_grid" to R.string.colours,
+            "speed" to R.string.speed,
+            "brightness" to R.string.brightness,
+            ReactiveSettings.ENABLED to R.string.react_enabled,
+            "react_rhythm" to R.string.react_rhythm,
+        )
 
         fun preferenceKey(result: String?): String? =
             result?.takeIf { it.startsWith(PREFIX) }?.removePrefix(PREFIX)?.takeIf { it in targets }

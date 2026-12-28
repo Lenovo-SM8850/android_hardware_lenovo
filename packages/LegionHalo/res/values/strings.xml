@@ -13,6 +13,7 @@
     <string name="colours">Colors</string>
     <string name="invalid_colours">Enter a six-digit RGB hex code.</string>
     <string name="speed">Speed</string>
+    <string name="speed_unavailable">Works with Breathing and Color cycle</string>
     <string name="slow">Slow</string>
     <string name="normal">Normal</string>
     <string name="fast">Fast</string>
@@ -21,6 +22,7 @@
     <string name="react_music">Music</string>
     <string name="react_games">Games</string>
     <string name="react_rhythm">Follow audio rhythm</string>
+    <string name="react_rhythm_unavailable">Turn on Music or Games to use this</string>
     <string name="paused">Paused</string>
     <string name="service_unavailable">Unavailable</string>
     <string name="colour_number">Color %1$d</string>

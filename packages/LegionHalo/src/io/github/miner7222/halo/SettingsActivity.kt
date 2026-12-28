@@ -60,14 +60,19 @@ class SettingsActivity : CollapsingToolbarBaseActivity() {
 
 class SettingsFragment : SettingsBasePreferenceFragment() {
     private lateinit var colourGrid: ColourGridPreference
+    private lateinit var colourGroup: PreferenceCategory
+    private lateinit var speed: SliderPreference
+    private lateinit var brightness: SliderPreference
     private lateinit var reactive: SwitchPreferenceCompat
+    private lateinit var rhythm: SwitchPreferenceCompat
     private val reactiveObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean) {
             reactive.isChecked = ReactiveSettings.enabled(requireContext())
+            updateStates()
         }
     }
-    private val colourListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == "colours") updateColours()
+    private val settingsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == "colours") updateColours() else updateStates()
     }
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
@@ -98,7 +103,7 @@ class SettingsFragment : SettingsBasePreferenceFragment() {
         })
         // The speed is stored as the same "0".."2" string the ring controller reads.
         val speedNames = arrayOf(getString(R.string.slow), getString(R.string.normal), getString(R.string.fast))
-        val speed = object : SliderPreference(context) {
+        speed = object : SliderPreference(context) {
             override fun onBindViewHolder(holder: PreferenceViewHolder) {
                 super.onBindViewHolder(holder)
                 // Without RTL support, TextView uses gravity instead of the layout's viewEnd.
@@ -131,11 +136,6 @@ class SettingsFragment : SettingsBasePreferenceFragment() {
             }
             onMove = { from, to -> moveColour(from, to) }
         }
-        fun updateSpeed(type: String) {
-            // Rainbow rotation has a fixed speed, so its slider stays visible but disabled.
-            speed.isEnabled = type == "1" || type == "3"
-            colourGrid.multiple = type == "2" || type == "3"
-        }
         val effect = ListPreference(context).apply {
             key = "effect"
             setTitle(R.string.effect)
@@ -145,16 +145,15 @@ class SettingsFragment : SettingsBasePreferenceFragment() {
             entryValues = arrayOf("0", "1", "2", "3")
             setDefaultValue("2")
             summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
-            setOnPreferenceChangeListener { _, value -> updateSpeed(value as String); true }
         }
         screen.addPreference(effect)
-        val colourGroup = PreferenceCategory(context).apply {
+        colourGroup = PreferenceCategory(context).apply {
             setTitle(R.string.colours)
         }
         screen.addPreference(colourGroup)
         colourGroup.addPreference(colourGrid)
         screen.addPreference(speed)
-        val brightness = SliderPreference(context).apply {
+        brightness = SliderPreference(context).apply {
             key = "brightness"
             setTitle(R.string.brightness)
             min = 0
@@ -190,13 +189,33 @@ class SettingsFragment : SettingsBasePreferenceFragment() {
             }
             reactiveOptions.addPreference(option)
             option.dependency = ReactiveSettings.ENABLED
+            if (setting == "react_rhythm") rhythm = option
         }
         screen.addPreference(FooterPreference(context).apply {
             title = getString(R.string.availability)
         })
         // Dependencies resolve against the hierarchy, so set them after the rows are added.
-        listOf(effect, colourGroup, speed, brightness).forEach { it.dependency = KEY_ENABLED }
-        updateSpeed(RingController.preferences.getString("effect", "2")!!)
+        listOf(effect, speed).forEach { it.dependency = KEY_ENABLED }
+        updateStates()
+    }
+
+    private fun updateStates() {
+        val preferences = RingController.preferences
+        val type = preferences.getString("effect", "2")!!
+        val enabled = RingController.enabled()
+        val targets = preferences.getBoolean("react_music", true) || preferences.getBoolean("react_games", true)
+        val reacting = reactive.isChecked && targets
+        // Rainbow rotation has a fixed speed, so its slider stays visible but disabled.
+        val hasSpeed = type == "1" || type == "3"
+        speed.isEnabled = hasSpeed
+        speed.summary = if (hasSpeed) null else getString(R.string.speed_unavailable)
+        // Without the main switch, reactions still use the brightness and the first colour.
+        colourGroup.isEnabled = enabled || reacting
+        brightness.isEnabled = enabled || reacting
+        val multiple = (type == "2" || type == "3") && (enabled || !reacting)
+        if (colourGrid.multiple != multiple) colourGrid.multiple = multiple
+        rhythm.isEnabled = targets
+        rhythm.summary = if (reactive.isChecked && !targets) getString(R.string.react_rhythm_unavailable) else null
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -241,13 +260,14 @@ class SettingsFragment : SettingsBasePreferenceFragment() {
             reactiveObserver, UserHandle.USER_SYSTEM
         )
         reactive.isChecked = ReactiveSettings.enabled(requireContext())
-        RingController.preferences.registerOnSharedPreferenceChangeListener(colourListener)
+        RingController.preferences.registerOnSharedPreferenceChangeListener(settingsListener)
         updateColours()
+        updateStates()
     }
 
     override fun onStop() {
         requireContext().contentResolver.unregisterContentObserver(reactiveObserver)
-        RingController.preferences.unregisterOnSharedPreferenceChangeListener(colourListener)
+        RingController.preferences.unregisterOnSharedPreferenceChangeListener(settingsListener)
         super.onStop()
     }
 }
