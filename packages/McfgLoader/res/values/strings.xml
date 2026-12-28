@@ -45,9 +45,9 @@
     <string name="wfc">Wi-Fi calling availability</string>
     <string name="video">Video calling availability</string>
     <string name="cross_sim">Cross-SIM calling availability</string>
-    <string name="cross_sim_data">Cross-SIM calling when using another SIM\'s data</string>
+    <string name="cross_sim_data">Cross-SIM calling over a secondary data-only SIM</string>
     <string name="wfc_roaming">Wi-Fi calling while roaming by default</string>
-    <string name="wfc_wifi_only">Wi-Fi only calling mode</string>
+    <string name="wfc_wifi_only">Offer the Wi-Fi only calling mode</string>
     <string name="wfc_mode">Allow editing Wi-Fi calling mode</string>
     <string name="wfc_roaming_mode">Allow editing roaming calling mode</string>
     <string name="wfc_roaming_mode_unavailable">This carrier uses the home calling mode while roaming</string>
