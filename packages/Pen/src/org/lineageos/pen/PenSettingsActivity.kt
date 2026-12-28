@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.ResultReceiver
 import android.os.UserHandle
+import android.provider.Settings
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
@@ -92,12 +93,20 @@ class PenSettingsFragment : SettingsBasePreferenceFragment() {
             buttons.addPreference(if (pro) {
                 toggle(PenSettings.ERASER, R.string.pen_eraser, R.string.pen_eraser_summary)
             } else {
-                toggle(PenSettings.ERASER, R.string.pen_double_press)
+                toggle(PenSettings.ERASER, R.string.pen_double_press).apply {
+                    if (buttonsIgnored()) {
+                        isEnabled = false
+                        setSummary(R.string.pen_buttons_ignored)
+                    }
+                }
             })
             if (pro) addTailShortcut(buttons)
         }
         addDetailsLink(screen)
     }
+
+    private fun buttonsIgnored() = Settings.Secure.getIntForUser(requireContext().contentResolver,
+        Settings.Secure.STYLUS_BUTTONS_ENABLED, 1, user) == 0
 
     /** Leads back to the device page of the pen, under the name Settings gives that page. */
     private fun addDetailsLink(screen: PreferenceScreen) {
@@ -126,6 +135,10 @@ class PenSettingsFragment : SettingsBasePreferenceFragment() {
             isEnabled = false
         }
         buttons.addPreference(picker)
+        if (buttonsIgnored()) {
+            picker.setSummary(R.string.pen_buttons_ignored)
+            return
+        }
         val pm = context.packageManager
         AsyncTask.execute {
             val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)

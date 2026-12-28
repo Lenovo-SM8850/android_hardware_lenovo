@@ -12,6 +12,7 @@
     <string name="pen_action_settings">Additional pen settings</string>
     <string name="pen_writing">Writing</string>
     <string name="pen_buttons">Pen buttons</string>
+    <string name="pen_buttons_ignored">Turn off \"Ignore all stylus button presses\" to use this</string>
     <string name="pen_refresh_rate_limit">Limit refresh rate while using the pen</string>
     <string name="pen_refresh_rate_limit_summary">Lowers the maximum refresh rate while the pen is in use, for more reliable input.</string>
     <string name="pen_eraser">Pen eraser</string>
