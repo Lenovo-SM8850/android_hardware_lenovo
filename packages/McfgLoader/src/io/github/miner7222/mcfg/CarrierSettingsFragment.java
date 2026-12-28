@@ -60,7 +60,7 @@ public final class CarrierSettingsFragment extends SettingsBasePreferenceFragmen
     private PreferenceCategory imported;
     private Preference overridesEntry;
     private Preference importAction;
-    private boolean callIdle, transactionRunning = true, working, phaseActive;
+    private boolean callIdle, inCall, transactionRunning = true, working, phaseActive;
     private McfgStatus lastStatus;
     private AlertDialog importDialog;
     private String importsHome = "";
@@ -244,8 +244,11 @@ public final class CarrierSettingsFragment extends SettingsBasePreferenceFragmen
 
     private void updateSwitchEnabled() {
         if (automatic == null) return;
-        automatic.setEnabled(callIdle && !phaseActive
-                && UserHandle.myUserId() == UserHandle.USER_SYSTEM);
+        boolean systemUser = UserHandle.myUserId() == UserHandle.USER_SYSTEM;
+        automatic.setEnabled(callIdle && !phaseActive && systemUser);
+        automatic.setSummary(!systemUser ? getString(R.string.automatic_other_user)
+                : phaseActive ? getString(R.string.automatic_busy)
+                : inCall ? getString(R.string.automatic_in_call) : null);
     }
 
     private void setStatus(String title, String path) {
@@ -377,9 +380,10 @@ public final class CarrierSettingsFragment extends SettingsBasePreferenceFragmen
         getPreferenceScreen().addPreference(footer);
     }
 
-    void setSwitchesEnabled(boolean idle) {
+    void setCallState(boolean idle, boolean inCall) {
         if (!attached() || automatic == null) return;
         callIdle = idle;
+        this.inCall = inCall;
         updateSwitchEnabled();
         updateImportActions();
     }

@@ -114,12 +114,16 @@ public final class McfgStatusActivity extends CollapsingToolbarBaseActivity {
 
     private void updateSwitches() {
         boolean idle = !callbacks.isEmpty();
-        for (CallCallback cb : callbacks.values())
+        boolean inCall = false;
+        for (CallCallback cb : callbacks.values()) {
             if (cb.callState != TelephonyManager.CALL_STATE_IDLE) idle = false;
+            // Below idle, the state is not known yet.
+            if (cb.callState > TelephonyManager.CALL_STATE_IDLE) inCall = true;
+        }
         // The main screen may sit on the back stack below the overrides screen.
         CarrierSettingsFragment fragment =
                 (CarrierSettingsFragment) getSupportFragmentManager().findFragmentByTag(MAIN);
-        if (fragment != null) fragment.setSwitchesEnabled(idle);
+        if (fragment != null) fragment.setCallState(idle, inCall);
     }
 
     private final class CallCallback extends TelephonyCallback

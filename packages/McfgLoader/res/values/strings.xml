@@ -14,6 +14,9 @@
     <string name="profile_limits">Imports need an active SIM, no call and no profile operation in progress.</string>
     <string name="override_limits">Overrides apply to the selected SIM.</string>
     <string name="automatic">Apply matching carrier profiles automatically</string>
+    <string name="automatic_in_call">Unavailable during a call</string>
+    <string name="automatic_busy">Unavailable while the carrier profile changes</string>
+    <string name="automatic_other_user">Only the main user can change this</string>
     <string name="notice">Carrier profile status</string>
     <string name="status_default">Default</string>
     <string name="status_applied">Applied</string>
@@ -38,6 +41,7 @@
     <string name="volte">VoLTE availability</string>
     <string name="vonr">VoNR availability</string>
     <string name="vonr_visible">Show the VoNR setting</string>
+    <string name="vonr_visible_unavailable">Turn on VoNR availability to use this</string>
     <string name="wfc">Wi-Fi calling availability</string>
     <string name="video">Video calling availability</string>
     <string name="cross_sim">Cross-SIM calling availability</string>
@@ -46,6 +50,7 @@
     <string name="wfc_wifi_only">Wi-Fi only calling mode</string>
     <string name="wfc_mode">Allow editing Wi-Fi calling mode</string>
     <string name="wfc_roaming_mode">Allow editing roaming calling mode</string>
+    <string name="wfc_roaming_mode_unavailable">This carrier uses the home calling mode while roaming</string>
     <string name="wfc_icon">Show the Wi-Fi calling icon</string>
     <string name="ims_status">Show IMS registration in SIM status</string>
     <string name="add_apns">Allow adding APNs</string>
@@ -56,6 +61,7 @@
     <string name="always_icon">Always show the data network icon</string>
     <string name="inflate_signal">Use five signal bars</string>
     <string name="editable_lte">Allow editing 4G calling</string>
+    <string name="editable_lte_unavailable">Turn off \"Hide the 4G calling setting\" to use this</string>
     <string name="default_lte">Enable 4G calling by default</string>
     <string name="hide_lte">Hide the 4G calling setting</string>
     <string name="nr_sa">5G standalone (SA)</string>
@@ -79,6 +85,7 @@
     <string name="provision_failed">IMS provisioning returned error %1$d.</string>
     <string name="restart_ims">Restart IMS registration</string>
     <string name="reset_carrier">Reset configuration overrides</string>
+    <string name="reset_carrier_empty">No overrides set</string>
     <string name="reset_carrier_summary">Imported profiles and IMS provisioning stay unchanged.</string>
     <string name="reset_carrier_action">Reset</string>
     <string name="managed_entry">The Carrier settings entry is managed by the device.</string>

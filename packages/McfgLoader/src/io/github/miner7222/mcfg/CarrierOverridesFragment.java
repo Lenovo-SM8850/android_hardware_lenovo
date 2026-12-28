@@ -5,6 +5,8 @@ import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PersistableBundle;
+import android.telephony.CarrierConfigManager;
 import android.telephony.SubscriptionManager;
 import android.telephony.ims.ProvisioningManager;
 import android.text.InputType;
@@ -41,6 +43,7 @@ public final class CarrierOverridesFragment extends SettingsBasePreferenceFragme
     private Preference carrierName, expertValue;
     private CarrierOverrides overrides;
     private Preference reset;
+    private Preference vonrVisible, editableLte, wfcRoamingMode;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final SubscriptionManager.OnSubscriptionsChangedListener subListener =
             new SubscriptionManager.OnSubscriptionsChangedListener() {
@@ -137,6 +140,7 @@ public final class CarrierOverridesFragment extends SettingsBasePreferenceFragme
                     try {
                         overrides.bool(key, (Boolean) value);
                         if (changed != null) changed.accept((Boolean) value);
+                        updateDependent(key, (Boolean) value);
                         return true;
                     } catch (Exception e) {
                         error(e.getMessage());
@@ -157,13 +161,13 @@ public final class CarrierOverridesFragment extends SettingsBasePreferenceFragme
         overrides = new CarrierOverrides(requireContext(), subId);
         overrides.setOnChanged(
                 () -> {
-                    if (reset != null) reset.setEnabled(overrides.hasOverrides());
+                    if (reset != null) updateReset();
                 });
         try {
             group(R.string.group_calls);
             bool(R.string.volte, "carrier_volte_available_bool");
             bool(R.string.vonr, "vonr_enabled_bool");
-            bool(R.string.vonr_visible, "vonr_setting_visibility_bool");
+            vonrVisible = bool(R.string.vonr_visible, "vonr_setting_visibility_bool");
             bool(R.string.wfc, "carrier_wfc_ims_available_bool");
             bool(R.string.video, "carrier_vt_available_bool");
             bool(R.string.cross_sim, "carrier_cross_sim_ims_available_bool");
@@ -171,12 +175,12 @@ public final class CarrierOverridesFragment extends SettingsBasePreferenceFragme
             bool(R.string.wfc_roaming, "carrier_default_wfc_ims_roaming_enabled_bool");
             bool(R.string.wfc_wifi_only, "carrier_wfc_supports_wifi_only_bool");
             bool(R.string.wfc_mode, "editable_wfc_mode_bool");
-            bool(R.string.wfc_roaming_mode, "editable_wfc_roaming_mode_bool");
+            wfcRoamingMode = bool(R.string.wfc_roaming_mode, "editable_wfc_roaming_mode_bool");
             group(R.string.group_network);
             bool(R.string.add_apns, "allow_adding_apns_bool");
             bool(R.string.ss_ut, "carrier_supports_ss_over_ut_bool");
             bool(R.string.ss_cdma, "support_ss_over_cdma_bool");
-            bool(R.string.editable_lte, "editable_enhanced_4g_lte_bool");
+            editableLte = bool(R.string.editable_lte, "editable_enhanced_4g_lte_bool");
             bool(R.string.default_lte, "enhanced_4g_lte_on_by_default_bool");
             bool(R.string.hide_lte, "hide_enhanced_4g_lte_bool");
             nr(R.string.nr_sa, 2);
@@ -272,10 +276,42 @@ public final class CarrierOverridesFragment extends SettingsBasePreferenceFragme
                                                         }
                                                     })
                                             .show());
-            reset.setEnabled(overrides.hasOverrides());
+            updateReset();
+            PersistableBundle config = overrides.config();
+            for (String controlling :
+                    new String[] {
+                        CarrierConfigManager.KEY_VONR_ENABLED_BOOL,
+                        CarrierConfigManager.KEY_HIDE_ENHANCED_4G_LTE_BOOL,
+                        CarrierConfigManager
+                                .KEY_USE_WFC_HOME_NETWORK_MODE_IN_ROAMING_NETWORK_BOOL
+                    }) updateDependent(controlling, config.getBoolean(controlling));
         } catch (Exception e) {
             error(e.getMessage());
         }
+    }
+
+    private void updateReset() {
+        boolean any = overrides.hasOverrides();
+        reset.setEnabled(any);
+        reset.setSummary(any ? null : getString(R.string.reset_carrier_empty));
+    }
+
+    // Takes the new value: an override reaches the carrier config only after a delay.
+    private void updateDependent(String key, boolean value) {
+        switch (key) {
+            case CarrierConfigManager.KEY_VONR_ENABLED_BOOL ->
+                    setUsable(vonrVisible, value, R.string.vonr_visible_unavailable);
+            case CarrierConfigManager.KEY_HIDE_ENHANCED_4G_LTE_BOOL ->
+                    setUsable(editableLte, !value, R.string.editable_lte_unavailable);
+            case CarrierConfigManager.KEY_USE_WFC_HOME_NETWORK_MODE_IN_ROAMING_NETWORK_BOOL ->
+                    setUsable(wfcRoamingMode, !value, R.string.wfc_roaming_mode_unavailable);
+            default -> {}
+        }
+    }
+
+    private void setUsable(Preference preference, boolean usable, int reason) {
+        preference.setEnabled(usable);
+        preference.setSummary(usable ? null : getString(reason));
     }
 
     private void nr(int title, int type) {
@@ -336,7 +372,9 @@ public final class CarrierOverridesFragment extends SettingsBasePreferenceFragme
         field.setOnPreferenceChangeListener(
                 (p, next) -> {
                     try {
-                        overrides.edit(key.isEmpty() ? expertKey : key, next.toString());
+                        String target = key.isEmpty() ? expertKey : key;
+                        overrides.edit(target, next.toString());
+                        updateDependent(target, Boolean.parseBoolean(next.toString()));
                         field.setSummary(
                                 next.toString().isEmpty() ? getString(empty) : next.toString());
                         return true;
