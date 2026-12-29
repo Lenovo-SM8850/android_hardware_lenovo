@@ -317,8 +317,10 @@ public final class McfgCoordinatorService extends Service {
         boolean enabled = prefs.getBoolean("automatic", false);
         boolean pending = status != null && (CoordinatorState.isRestartPending(status.state)
                 || CoordinatorState.shouldRecover(status.state, true, true));
+        // A blocked loader refuses the request until it restarts. Keep the request, stop asking.
+        boolean blocked = status != null && !status.writesAllowed;
         boolean needed = busy.get() || (enabled && (!tickReady || home.length > 0))
-                || restoreRequested || prefs.getBoolean("disable_requested", false)
+                || (!blocked && (restoreRequested || prefs.getBoolean("disable_requested", false)))
                 || !prefs.getString("restart_token", "").isEmpty() || pending
                 || (tickReady && CoordinatorState.shouldCoordinate(enabled, home.length)
                         && (status == null || configuredVersion != configVersion));

@@ -1175,7 +1175,8 @@ void controlRestartTests(ProfileStore& store, const std::string& scratch) {
         check(txn.status().profile == "Korea/LGU/Commercial" && efs.writes == 0,
               "old journal keeps profile without reading EFS/snapshots");
         const auto state = std::string(phase);
-        if (state == "staged" || state == "applying" || state == "readback_verified" || state == "rolling_back") {
+        if (state == "staged" || state == "applying" || state == "readback_verified" || state == "rolling_back" ||
+            state == "rechecking") {
             throws([&] { txn.recover(); }, "unsafe recovery is deferred");
             safe = true;
             txn.recover();
@@ -1188,7 +1189,7 @@ void controlRestartTests(ProfileStore& store, const std::string& scratch) {
             txn.complete(token);
             check(txn.status().state == "committed", "legacy pending restart still completes");
         } else {
-            check(txn.status().token.empty() || state == "committed", "obsolete failure/recheck becomes idle");
+            check(txn.status().token.empty() || state == "committed", "obsolete failure becomes idle");
         }
         safe = true;
         txn.enable(true);
@@ -1222,6 +1223,210 @@ void controlRestartTests(ProfileStore& store, const std::string& scratch) {
         txn.apply({"45006"}, token);
         check(txn.status().profile == "Korea/LGU/Commercial", "old normalization applies directly");
     }
+    // An interrupted journal stays pending; recovery keeps what orders the next 07 reset.
+    for (const auto& phase : {"staged", "applying", "rolling_back", "rechecking"}) {
+        const auto path = dir();
+        FakeEfs efs;
+        efs.files = base(store);
+        efs.journal = path + "/journal.json";
+        Json::Value old;
+        old["schema_version"] = 2;
+        old["state"] = phase;
+        old["profile"] = "";
+        old["enabled"] = true;
+        old["baselineReset"] = true;
+        old["token"] = token;
+        old["restart_attempted"] = true;
+        old["step"] = "restore";
+        old["next_profile"] = "Korea/LGU/Commercial";
+        checksum(old);
+        durableWrite(efs.journal, old);
+        Transaction txn(store, efs, path, [] { return "g1"; }, [] { return true; });
+        check(txn.status().state == phase && txn.status().token == token, "interrupted journal stays pending");
+        throwsContaining([&] { txn.requireProfileChange("import deferred"); }, {"import deferred"});
+        throws([&] { txn.apply({"45006"}, token); }, "pending journal defers a new apply");
+        txn.recover();
+        const auto saved = journal(efs);
+        check(saved["state"] == "error" && saved["step"] == "restore" &&
+                      saved["next_profile"] == "Korea/LGU/Commercial" && saved["token"] == "" && efs.writes == 0,
+              "recovery reports an error and keeps step and next profile");
+        txn.requireProfileChange("import deferred");
+        txn.apply({"45006"}, token);
+        check(efs.writes == 1 && efs.files[kControl] == Bytes{7}, "the 07 reset still comes first");
+    }
+    for (const auto& phase : {"quarantined", "rollback_failed", "normalization_pending"}) {
+        for (const bool enabled : {false, true}) {
+            const auto path = dir();
+            FakeEfs efs;
+            efs.files = base(store);
+            efs.journal = path + "/journal.json";
+            Json::Value old;
+            old["schema_version"] = 1;
+            old["state"] = phase;
+            old["profile"] = "Korea/LGU/Commercial";
+            old["enabled"] = enabled;
+            old["token"] = token;
+            old["restart_attempted"] = true;
+            old["error"] = "obsolete";
+            checksum(old);
+            durableWrite(efs.journal, old);
+            Transaction txn(store, efs, path, [] { return "g1"; }, [] { return true; });
+            const auto& status = txn.status();
+            check(status.state == (enabled ? "waiting_for_identity" : "disabled") &&
+                          status.enabled == enabled && status.profile == "Korea/LGU/Commercial" &&
+                          status.token.empty() && !status.restartAttempted && status.error.empty() &&
+                          !status.blocked, "idle marker keeps only the profile and the switch");
+            throws([&] { txn.claimRestart(token); }, "idle marker leaves no restart to claim");
+            txn.recover();
+            check(status.state != "error" && efs.reads == 0 && efs.writes == 0, "idle marker needs no recovery");
+            txn.enable(true);
+            txn.apply({"45006"}, token);
+            check(status.state == "restart_pending" && status.profile == "Korea/LGU/Commercial",
+                  "idle marker accepts a new apply");
+        }
+    }
+    for (const auto& phase : {"", "future_state"}) {
+        for (const bool normalization : {false, true}) {
+            const auto path = dir();
+            FakeEfs efs;
+            efs.files = base(store);
+            efs.journal = path + "/journal.json";
+            Json::Value old;
+            old["schema_version"] = 2;
+            old["state"] = phase;
+            old["profile"] = "Korea/LGU/Commercial";
+            old["enabled"] = true;
+            old["token"] = token;
+            old["restart_attempted"] = false;
+            old["normalization_pending"] = normalization;
+            checksum(old);
+            durableWrite(efs.journal, old);
+            const auto before = readFile(efs.journal, 40 * 1024 * 1024);
+            const auto files = efs.files;
+            Transaction txn(store, efs, path, [] { return "g1"; }, [] { return true; }, {}, {},
+                            [] { return "g1"; });
+            const auto reported = [&] {
+                return txn.status().state == "error" && txn.status().blocked && txn.status().token.empty() &&
+                        txn.status().error == "unknown journal state: " + std::string(phase);
+            };
+            check(reported() && txn.status().enabled && txn.status().profile == "Korea/LGU/Commercial",
+                  "unknown state is reported as an error");
+            txn.recover();
+            txn.evaluate({"45006"});
+            txn.apply({"45006"}, token);
+            txn.restore(token);
+            txn.resumeContext({"45006"});
+            check(!txn.claimRestart(token), "unknown state never claims a restart");
+            txn.complete(token);
+            txn.restartFailed("late");
+            txn.probe();
+            txn.enable(false);
+            txn.enable(true, {"45006"});
+            check(!txn.firmwareRepairBlocked("Korea/LGU/Commercial"), "the error is not masked");
+            check(reported() && efs.writes == 0 && efs.files == files &&
+                          readFile(efs.journal, 40 * 1024 * 1024) == before,
+                  "unknown state blocks writes and restarts and keeps the journal bytes");
+        }
+    }
+    // A recheck saved without a token is interrupted work too; no other phase may lack one.
+    for (const bool repair : {false, true}) {
+        const auto path = dir();
+        FakeEfs efs;
+        efs.files = base(store);
+        efs.journal = path + "/journal.json";
+        Json::Value old;
+        old["schema_version"] = 2;
+        old["state"] = "rechecking";
+        old["profile"] = "";
+        old["enabled"] = true;
+        old["baselineReset"] = true;
+        old["token"] = "";
+        old["restart_attempted"] = true;
+        old["step"] = "restore";
+        old["next_profile"] = "Korea/LGU/Commercial";
+        if (repair) {
+            old["repair_attempt_key"] = "key";
+            old["repair_attempt_outcome"] = "in_progress";
+        }
+        checksum(old);
+        durableWrite(efs.journal, old);
+        bool safe = false;
+        Transaction txn(store, efs, path, [] { return "g1"; }, [&] { return safe; });
+        const auto& status = txn.status();
+        check(status.state == "rechecking" && status.token.empty() && !status.blocked &&
+                      status.step == "restore" && status.nextProfile == "Korea/LGU/Commercial",
+              "recheck without a token stays pending");
+        throws([&] { txn.recover(); }, "unsafe recovery of a tokenless recheck is deferred");
+        safe = true;
+        throws([&] { txn.claimRestart(""); }, "tokenless recheck grants no restart");
+        throwsContaining([&] { txn.requireProfileChange("import deferred"); }, {"import deferred"});
+        throws([&] { txn.apply({"45006"}, token); }, "tokenless recheck defers a new apply");
+        txn.recover();
+        const auto saved = journal(efs);
+        check(saved["state"] == (repair ? "firmware_repair_blocked" : "error") && saved["step"] == "restore" &&
+                      saved["next_profile"] == "Korea/LGU/Commercial" &&
+                      !saved["restart_attempted"].asBool() && efs.writes == 0,
+              "tokenless recheck recovers like other interrupted work");
+        throws([&] { txn.claimRestart(""); }, "recovered recheck grants no restart");
+        txn.apply({"45006"}, token);
+        check(efs.writes == 1 && efs.files[kControl] == Bytes{7}, "the 07 reset still precedes the overlay");
+    }
+    for (const auto& phase : {"staged", "applying", "readback_verified", "rolling_back", "restart_pending",
+                              "baseline_restart_pending"}) {
+        const auto path = dir();
+        FakeEfs efs;
+        Json::Value old;
+        old["schema_version"] = 2;
+        old["state"] = phase;
+        checksum(old);
+        durableWrite(path + "/journal.json", old);
+        throwsContaining([&] { Transaction(store, efs, path, [] { return "g1"; }, [] { return true; }); },
+                         {"incomplete journal"});
+    }
+    // A later format may change the type of any field. The state alone decides.
+    for (const auto& field : {"", "state", "profile", "baseband", "token", "source_name", "source_sha256",
+                              "applied_firmware", "target_firmware", "target_profile", "target_sha256",
+                              "repair_attempt_key", "repair_attempt_outcome", "repair_attempts", "enabled",
+                              "baselineReset", "restart_attempted", "next_profile", "step", "error",
+                              "normalization_pending"}) {
+        const auto path = dir();
+        FakeEfs efs;
+        efs.files = base(store);
+        efs.journal = path + "/journal.json";
+        Json::Value object, key(Json::arrayValue);
+        object["phase"] = 1;
+        key.append("g1");
+        key.append("Korea/LGU/Commercial");
+        key.append(store.metadata("Korea/LGU/Commercial")["source_sha256"].asString());
+        Json::Value old;
+        old["schema_version"] = 2;
+        old["state"] = "future_state";
+        old["profile"] = "Korea/LGU/Commercial";
+        old["enabled"] = true;
+        old["token"] = token;
+        old["step"] = "overlay";
+        old["repair_attempts"][sha256(jsonBytes(key))] = object;
+        if (*field) old[field] = object;
+        checksum(old);
+        durableWrite(efs.journal, old);
+        const auto before = readFile(efs.journal, 40 * 1024 * 1024);
+        const std::string error =
+                std::string("unknown journal state: ") + (std::string(field) == "state" ? "" : "future_state");
+        Transaction txn(store, efs, path, [] { return "g1"; }, [] { return true; }, {}, {}, [] { return "g1"; });
+        txn.recover();
+        txn.apply({"45006"}, token);
+        txn.restore(token);
+        check(txn.status().blocked && txn.status().state == "error" && txn.status().error == error &&
+                      txn.status().token.empty() && !txn.claimRestart(token),
+              "later journal format is reported, not thrown");
+        check(!txn.firmwareRepairBlocked("Korea/LGU/Commercial"), "repair records of a later format do not mask it");
+        // The service asks this before it imports, deletes or chooses a profile.
+        for (const auto& change : {"import deferred", "deletion deferred", "selection deferred"})
+            throwsContaining([&] { txn.requireProfileChange(change); }, {error});
+        check(efs.writes == 0 && readFile(efs.journal, 40 * 1024 * 1024) == before,
+              "later journal format keeps its bytes");
+    }
+    std::cout << "PASS: interrupted journals, idle markers and unknown journal states\n";
     for (const auto& phase : {"staged", "applying", "readback_verified"}) {
         const auto path = dir();
         FakeEfs efs;

@@ -10,6 +10,7 @@ struct Status {
     std::string state = "disabled", profile, modemVersion, token, error, sourceName,
                 sourceSha256, nextProfile, step, appliedFirmware;
     bool enabled = false, restartAttempted = false;
+    bool blocked = false;  // Unknown journal state: no write or restart.
 };
 class TransactionLock {
   public:
@@ -43,6 +44,8 @@ class Transaction {
     void resumeContext(const std::vector<std::string>& homePlmns);
     void complete(const std::string& token);
     void recover();
+    // Throws while an import, deletion or choice of a profile must wait.
+    void requireProfileChange(const char* deferred) const;
     void restartFailed(const char* error);
     bool firmwareRepairBlocked(const std::string& profile) const;
     void probe();

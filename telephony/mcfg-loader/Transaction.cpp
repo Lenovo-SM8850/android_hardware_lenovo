@@ -47,47 +47,8 @@ Transaction::Transaction(ProfileStore& store, EfsTransport& efs, std::string dir
             require(sha256(jsonBytes(journal_)) == checksum, "journal checksum");
             require(journal_["schema_version"].asInt() == 1 ||
                             journal_["schema_version"].asInt() == 2, "journal schema");
-            setState(journal_["state"].asString());
-            status_.profile = journal_["profile"].asString();
-            status_.modemVersion = journal_["baseband"].asString();
-            status_.token = journal_["token"].asString();
-            status_.sourceName = journal_["source_name"].asString();
-            status_.sourceSha256 = journal_["source_sha256"].asString();
-            status_.appliedFirmware = journal_["applied_firmware"].asString();
-            targetFirmware_ = journal_["target_firmware"].asString();
-            targetProfile_ = journal_["target_profile"].asString();
-            targetSha256_ = journal_["target_sha256"].asString();
-            repairKey_ = journal_["repair_attempt_key"].asString();
-            repairOutcome_ = journal_["repair_attempt_outcome"].asString();
-            if (journal_["repair_attempts"].isObject())
-                repairAttempts_ = journal_["repair_attempts"];
-            status_.enabled = journal_["enabled"].asBool();
-            // Legacy journals with prior use have already passed their first enable.
-            baselineReset_ = journal_.isMember("baselineReset")
-                                     ? journal_["baselineReset"].asBool()
-                                     : status_.enabled || !status_.profile.empty() ||
-                                               status_.state == "committed";
-            status_.restartAttempted = journal_["restart_attempted"].asBool();
-            status_.nextProfile = journal_["next_profile"].asString();
-            status_.step = journal_["step"].asString();
-            status_.error = journal_["error"].asString();
-            if (status_.state == "rollback_failed" || journal_["normalization_pending"].asBool()) {
-                // Legacy failure/normalization markers are idle; no EFS restoration.
-                setState(status_.enabled ? "waiting_for_identity" : "disabled");
-                status_.token.clear();
-                status_.restartAttempted = false;
-                status_.nextProfile.clear();
-                status_.step.clear();
-                status_.error.clear();
-            }
-            if (status_.state == "rechecking") {
-                // Legacy "rechecking" journals had already completed their restart.
-                setState(status_.enabled ? "committed" : "disabled");
-                status_.token.clear();
-                status_.restartAttempted = false;
-            }
-            if (status_.state == "quarantined")
-                setState("waiting_for_identity");  // Migrate the old gate.
+            // The state decides how to read the rest. A later format may give any
+            // field another type, so an unknown state takes only what still fits.
             const std::set<std::string> states{"disabled",
                                                "waiting_for_identity",
                                                "checking",
@@ -105,11 +66,65 @@ Transaction::Transaction(ProfileStore& store, EfsTransport& efs, std::string dir
                                                "error",
                                                "firmware_repair_blocked",
                                                "probe_readonly"};
-            require(states.count(status_.state), "journal state");
-            // Legacy EFS snapshots are intentionally discarded without decoding.
-            for (const auto& name : {"baseline", "before", "wanted", "managed"})
-                journal_.removeMember(name);
-            if (pending()) require(!status_.token.empty(), "incomplete journal");
+            const std::string state =
+                    journal_["state"].isString() ? journal_["state"].asString() : "";
+            const bool idle = state == "quarantined" || state == "rollback_failed" ||
+                              state == "normalization_pending";
+            const bool known = idle || states.count(state);
+            const auto text = [&](const char* name) {
+                const auto& value = journal_[name];
+                return known || value.isString() ? value.asString() : std::string();
+            };
+            const auto flag = [&](const char* name) {
+                const auto& value = journal_[name];
+                return (known || value.isBool()) && value.asBool();
+            };
+            setState(state);
+            status_.profile = text("profile");
+            status_.modemVersion = text("baseband");
+            status_.token = text("token");
+            status_.sourceName = text("source_name");
+            status_.sourceSha256 = text("source_sha256");
+            status_.appliedFirmware = text("applied_firmware");
+            targetFirmware_ = text("target_firmware");
+            targetProfile_ = text("target_profile");
+            targetSha256_ = text("target_sha256");
+            repairKey_ = text("repair_attempt_key");
+            repairOutcome_ = text("repair_attempt_outcome");
+            if (known && journal_["repair_attempts"].isObject())
+                repairAttempts_ = journal_["repair_attempts"];
+            status_.enabled = flag("enabled");
+            // Legacy journals with prior use have already passed their first enable.
+            baselineReset_ = journal_.isMember("baselineReset")
+                                     ? flag("baselineReset")
+                                     : status_.enabled || !status_.profile.empty() ||
+                                               status_.state == "committed";
+            status_.restartAttempted = flag("restart_attempted");
+            status_.nextProfile = text("next_profile");
+            status_.step = text("step");
+            status_.error = text("error");
+            if (idle || (known && flag("normalization_pending"))) {
+                // These markers mean idle. Keep the profile; restore no EFS.
+                setState(status_.enabled ? "waiting_for_identity" : "disabled");
+                status_.token.clear();
+                status_.restartAttempted = false;
+                status_.nextProfile.clear();
+                status_.step.clear();
+                status_.error.clear();
+            } else if (!known) {
+                // Its progress cannot be judged. Leave the file as it is, report the
+                // error, and let no write or restart build on it.
+                status_.blocked = true;
+                status_.error = "unknown journal state: " + status_.state;
+                status_.token.clear();
+                status_.restartAttempted = false;
+                setState("error");
+                MCFG_ERROR("Transaction blocked: %s", status_.error.c_str());
+            }
+            // A recheck without a token is interrupted work as well. recover() ends
+            // it, and no restart can be claimed for it.
+            if (pending() && status_.state != "rechecking")
+                require(!status_.token.empty(), "incomplete journal");
         } else
             require(errno == ENOENT, "journal access");
     } catch (...) {
@@ -124,6 +139,11 @@ bool Transaction::pending() const {
            status_.state == "readback_verified" || status_.state == "restart_pending" ||
            status_.state == "baseline_restart_pending" ||
            status_.state == "rechecking" || status_.state == "rolling_back";
+}
+void Transaction::requireProfileChange(const char* deferred) const {
+    // Work in the journal may still need the imported profiles as they are.
+    require(!status_.blocked, status_.error.c_str());
+    require(status_.token.empty() && !pending(), deferred);
 }
 void Transaction::setState(const std::string& state) {
     if (state != status_.state)
@@ -254,6 +274,7 @@ void Transaction::mutate(const Snapshot& wanted) {
         write(kControl, wanted.at(kControl));
 }
 void Transaction::enable(bool enabled, const std::vector<std::string>& homePlmns) {
+    if (status_.blocked) return;
     if (!enabled) {
         status_.enabled = false;
         if (!pending()) setState("disabled");
@@ -277,6 +298,7 @@ void Transaction::enable(bool enabled, const std::vector<std::string>& homePlmns
     save();
 }
 void Transaction::evaluate(const std::vector<std::string>& homePlmns) {
+    if (status_.blocked) return;
     if (homePlmns.empty()) return;  // Temporary SIM removal preserves the applied state.
     if (status_.state == "restart_pending" && status_.enabled && !status_.profile.empty() &&
         repairOutcome_ != "in_progress") {
@@ -394,7 +416,7 @@ void Transaction::execute(const Snapshot& wanted, const std::string& profile,
     }
 }
 void Transaction::apply(const std::vector<std::string>& homePlmns, const std::string& token) {
-    if (homePlmns.empty()) return;
+    if (status_.blocked || homePlmns.empty()) return;
     try {
         require(status_.enabled && !pending(), "application disabled/pending");
         const auto selection = store_.select(homePlmns);
@@ -453,6 +475,7 @@ void Transaction::apply(const std::vector<std::string>& homePlmns, const std::st
     }
 }
 void Transaction::restore(const std::string& token) {
+    if (status_.blocked) return;
     try {
         gate();
         // Explicit OFF or an unsupported/no SIM supersedes a pending overlay.
@@ -478,6 +501,7 @@ void Transaction::restore(const std::string& token) {
     }
 }
 bool Transaction::claimRestart(const std::string& token) {
+    if (status_.blocked) return false;
     require((status_.enabled || status_.profile.empty()) &&
                     (status_.state == "restart_pending" || status_.state == "baseline_restart_pending") &&
                     token == status_.token,
@@ -497,6 +521,7 @@ bool Transaction::claimRestart(const std::string& token) {
     return true;
 }
 void Transaction::resumeContext(const std::vector<std::string>& homePlmns) {
+    if (status_.blocked) return;
     require((status_.enabled || status_.profile.empty()) &&
                     (status_.state == "restart_pending" || status_.state == "baseline_restart_pending"),
             "resume disabled/state");
@@ -507,6 +532,7 @@ void Transaction::resumeContext(const std::vector<std::string>& homePlmns) {
             "pending transaction identity conflict/changed");
 }
 void Transaction::complete(const std::string& token) {
+    if (status_.blocked) return;
     require((status_.enabled || status_.profile.empty()) &&
                     (status_.state == "restart_pending" || status_.state == "baseline_restart_pending") &&
                     status_.restartAttempted && token == status_.token,
@@ -572,6 +598,7 @@ void Transaction::recover() {
     fail("interrupted transaction; retry on the next trigger");
 }
 void Transaction::probe() {
+    if (status_.blocked) return;
     autoselectUntil_ = 0;  // Explicit refresh also invalidates the status cache.
     auto paths = store_.paths();
     paths.insert(kControl);

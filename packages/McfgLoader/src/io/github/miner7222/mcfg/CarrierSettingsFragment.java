@@ -205,7 +205,10 @@ public final class CarrierSettingsFragment extends SettingsBasePreferenceFragmen
         String working = CoordinatorState.progressState(loader.state, automatic, loader.enabled);
         String path = "";
         String text;
-        if (imsRestart) {
+        if (!loader.writesAllowed) {
+            // Modem changes are blocked, so neither a restore nor a new profile took effect.
+            text = getString(R.string.status_error);
+        } else if (imsRestart) {
             text = getString(R.string.status_restarting_ims);
         } else if ("restoring".equals(working)) {
             text = getString(R.string.status_restoring);
@@ -383,7 +386,8 @@ public final class CarrierSettingsFragment extends SettingsBasePreferenceFragmen
 
     private void updateImportActions() {
         if (imported == null || importAction == null || !attached()) return;
-        boolean enabled = callIdle && !transactionRunning && !working && active();
+        boolean enabled = callIdle && !transactionRunning && !working
+                && lastStatus != null && lastStatus.writesAllowed && active();
         importAction.setEnabled(enabled);
         String currentHome = requireContext().getSystemService(TelephonyManager.class)
                 .createForSubscriptionId(subId).getSimOperator();

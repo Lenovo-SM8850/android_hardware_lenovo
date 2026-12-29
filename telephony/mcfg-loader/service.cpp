@@ -195,8 +195,7 @@ class Loader final : public ipc::BnMcfgLoader {
                                      const std::string& filename, const std::string& home,
                                      std::string* out) override {
         return run("importProfile", [&] {
-            require((transaction_ ? transaction_->status() : initialStatus_).token.empty(),
-                    "import deferred during transaction");
+            journal().requireProfileChange("import deferred during transaction");
             struct stat st{};
             require(fstat(fd.get(), &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0 &&
                             st.st_size <= 8 * 1024 * 1024,
@@ -216,8 +215,7 @@ class Loader final : public ipc::BnMcfgLoader {
     }
     ndk::ScopedAStatus deleteImportedProfile(const std::string& id) override {
         return run("deleteImportedProfile", [&] {
-            require((transaction_ ? transaction_->status() : initialStatus_).token.empty(),
-                    "deletion deferred during transaction");
+            journal().requireProfileChange("deletion deferred during transaction");
             store_.deleteImported(id);
             notify(status());
         });
@@ -226,8 +224,7 @@ class Loader final : public ipc::BnMcfgLoader {
     ndk::ScopedAStatus chooseImportedProfile(const std::string& home, const std::string& id,
                                              ipc::McfgStatus* out) override {
         return run("chooseImportedProfile", [&] {
-            require((transaction_ ? transaction_->status() : initialStatus_).token.empty(),
-                    "selection deferred during transaction");
+            journal().requireProfileChange("selection deferred during transaction");
             store_.chooseImported(home, id);
             *out = status();
             notify(*out);
@@ -278,6 +275,7 @@ class Loader final : public ipc::BnMcfgLoader {
         }
         return *transaction_;
     }
+    const Transaction& journal() const { return transaction_ ? *transaction_ : *initialTransaction_; }
     ipc::McfgStatus status() {
         ipc::McfgStatus out;
         const auto& s = transaction_ ? transaction_->status() : initialStatus_;
@@ -315,12 +313,12 @@ class Loader final : public ipc::BnMcfgLoader {
         }
         auto selection = store_.select(home);
         out.candidateProfileId = selection.profile;
-        if (out.enabled && out.transactionToken.empty() && selection.state == "checking") {
+        if (out.enabled && out.transactionToken.empty() && selection.state == "checking" &&
+            out.state != "rechecking") {
             // The journal-only view also retains the durable failed-key gate.
             // Constructing EfsClient performs HELLO, which must stay inside the
             // lease-guarded status probe above or an actual transaction call.
-            auto& journal = transaction_ ? *transaction_ : *initialTransaction_;
-            if (journal.firmwareRepairBlocked(selection.profile))
+            if (journal().firmwareRepairBlocked(selection.profile))
                 out.state = "firmware_repair_blocked";
             else if (out.state == "firmware_repair_blocked")
                 out.state = "checking";  // A different generation/source has its own budget.
@@ -334,7 +332,8 @@ class Loader final : public ipc::BnMcfgLoader {
         if (out.enabled && out.state == "waiting_for_identity" &&
             out.transactionToken.empty() && selection.state == "checking")
             out.state = selection.state;
-        if (out.enabled && out.state != "error" &&
+        // The coordinator must see a recheck without a token to recover it.
+        if (out.enabled && out.state != "error" && out.state != "rechecking" &&
             out.transactionToken.empty() &&
             selection.state != "checking" && !home.empty())
             out.state = selection.state;
@@ -342,7 +341,7 @@ class Loader final : public ipc::BnMcfgLoader {
             selection.state == "unsupported")
             out.state = selection.state;  // Allow control-only restore to supersede the overlay.
         out.firmwareGeneration = baseband();  // The V1 field is diagnostics only.
-        out.writesAllowed = true;  // Kept for the frozen V1 interface.
+        out.writesAllowed = !s.blocked;
         if (!out.transactionToken.empty() && !out.profileId.empty() &&
             selection.state != "checking")
             out.detail = "Carrier profile selection: " + selection.state +
