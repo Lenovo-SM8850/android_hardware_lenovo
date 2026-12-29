@@ -781,7 +781,6 @@ void importedChoiceTests(const std::string& root, const std::string& scratch) {
     auto profile = store.metadata(first);
     const std::string oldId = "imported/" + sha256(jsonBytes(profile["home_plmns"]));
     profile["id"] = oldId;
-    profile.removeMember("legacy_ids");
     Json::Value legacy;
     legacy["schema_version"] = 1;
     legacy["profiles"] = Json::Value(Json::arrayValue);
@@ -791,22 +790,58 @@ void importedChoiceTests(const std::string& root, const std::string& scratch) {
     fs::create_directories(legacyDir);
     durableWrite(legacyDir + "/imports.json", legacy);
     {
-        ProfileStore migrated(root, legacyDir);
-        check(migrated.load(oldId) == store.load(first) && migrated.metadata(oldId)["id"] == first,
-              "legacy IDs resolve to migrated source identity without losing bytes");
-        check(migrated.importMbn(mbn1, "same.mbn", "45006") == first && migrated.profiles().size() == 431,
-              "reimport of a migrated source remains idempotent");
-        migrated.chooseImported("45006", oldId);
+        ProfileStore old(root, legacyDir);
+        check(old.profiles().size() == 430 && old.select({"45006"}).profile == bundled &&
+                      old.metadata(oldId).isNull(), "old import list reads as no imported profiles");
+        check(parseJson(readFile(legacyDir + "/imports.json", 40 * 1024 * 1024)) == legacy,
+              "old import list is not rewritten");
+        // A journal that names a dropped import falls back to the bundled profile.
+        FakeEfs oldEfs;
+        oldEfs.files = base(store);
+        oldEfs.journal = legacyDir + "/journal.json";
+        Json::Value applied;
+        applied["schema_version"] = 2;
+        applied["state"] = "committed";
+        applied["profile"] = oldId;
+        applied["enabled"] = true;
+        applied["baselineReset"] = true;
+        checksum(applied);
+        durableWrite(oldEfs.journal, applied);
+        Transaction dropped(old, oldEfs, legacyDir, [] { return "g1"; }, [] { return true; });
+        dropped.apply({"45006"}, token);
+        check(dropped.status().profile.empty() && dropped.status().nextProfile == bundled,
+              "dropped import resets to the bundled profile");
+        check(old.importMbn(mbn1, "new.mbn", "45006") == first && old.profiles().size() == 431,
+              "a new import replaces the old list");
+    }
+    legacy["sha256"] = "damaged";
+    durableWrite(legacyDir + "/imports.json", legacy);
+    check(ProfileStore(root, legacyDir).profiles().size() == 430, "damaged old list does not throw");
+    profile["id"] = first;
+    profile["legacy_ids"].append(oldId);
+    Json::Value current;
+    current["schema_version"] = 2;
+    current["profiles"].append(profile);
+    current["choices"] = Json::Value(Json::objectValue);
+    checksum(current);
+    durableWrite(legacyDir + "/imports.json", current);
+    {
+        ProfileStore loaded(root, legacyDir);
+        check(loaded.load(oldId) == store.load(first) && loaded.metadata(oldId)["id"] == first,
+              "legacy IDs resolve to the source identity without losing bytes");
+        check(loaded.importMbn(mbn1, "same.mbn", "45006") == first && loaded.profiles().size() == 431,
+              "reimport of an aliased source remains idempotent");
+        loaded.chooseImported("45006", oldId);
     }
     {
-        ProfileStore migrated(root, legacyDir);
-        check(migrated.select({"45006"}).profile == first && migrated.load(oldId) == store.load(first),
-              "migrated aliases and choice survive a second loader restart");
+        ProfileStore loaded(root, legacyDir);
+        check(loaded.select({"45006"}).profile == first && loaded.load(oldId) == store.load(first),
+              "aliases and choice survive a second loader restart");
         const auto saved = parseJson(readFile(legacyDir + "/imports.json", 40 * 1024 * 1024));
         check(saved["schema_version"] == 2 && saved["profiles"][0]["id"] == first,
-              "source IDs are rewritten durably in imports.json");
-        migrated.deleteImported(oldId);
-        check(migrated.select({"45006"}).profile == bundled, "delete accepts a legacy alias");
+              "source IDs are kept durably in imports.json");
+        loaded.deleteImported(oldId);
+        check(loaded.select({"45006"}).profile == bundled, "delete accepts a legacy alias");
     }
     auto staleChoice = parseJson(readFile(legacyDir + "/imports.json", 40 * 1024 * 1024));
     staleChoice["choices"]["45006"] = "imported/" + std::string(64, 'a');
@@ -831,7 +866,7 @@ void importedChoiceTests(const std::string& root, const std::string& scratch) {
     throws([&] { capped.importMbn(mbnFixture(source), "overflow.mbn", "45006"); }, "16 import cap");
     check(capped.profiles().size() == 446 && capped.importMbn(original, "same.mbn", "45006")
                   == "imported/" + sha256(original), "reimport remains allowed at the cap");
-    std::cout << "PASS: multiple imports per carrier, durable choice, reset/apply/readback, deletion fallback and legacy migration\n";
+    std::cout << "PASS: multiple imports per carrier, durable choice, reset/apply/readback, deletion fallback and old import lists\n";
 }
 void baselineResetTests(ProfileStore& store, const std::string& scratch) {
     const std::string token(32, 'd');

@@ -53,7 +53,7 @@ with tempfile.TemporaryDirectory(prefix="mcfg-test-", dir=args.scratch) as direc
     if "PASS: exec reconnect resets libdiag cache;" not in result.stdout:
         raise ValueError("exec reconnect regression was not exercised")
     if "PASS: multiple imports per carrier," not in result.stdout:
-        raise ValueError("import selection and migration regression was not exercised")
+        raise ValueError("import selection regression was not exercised")
     if "PASS: single Binder thread stale lease fails promptly;" not in result.stdout:
         raise ValueError("single-threaded readiness regression was not exercised")
     if result.stdout.count("host repeated transport error") != 1:

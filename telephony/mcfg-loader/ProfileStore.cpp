@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "ProfileStore.h"
+#include "Log.h"
 #include <fcntl.h>
 #include <openssl/sha.h>
 #include <sys/stat.h>
@@ -180,16 +181,19 @@ ProfileStore::ProfileStore(std::string root, std::string userDirectory) : root_(
         importsPath_ = userDirectory + "/imports.json";
         if (access(importsPath_.c_str(), F_OK) == 0) {
             auto saved = parseJson(readFile(importsPath_, 40 * 1024 * 1024));
+            if (saved["schema_version"].isInt() && saved["schema_version"].asInt() == 1) {
+                // Those entries lack source IDs. The next saved import replaces the file.
+                MCFG_INFO("Ignoring imported profiles of schema 1");
+                return;
+            }
             const auto digest = saved["sha256"].asString();
             saved.removeMember("sha256");
-            const int version = saved["schema_version"].asInt();
-            require(sha256(jsonBytes(saved)) == digest && (version == 1 || version == 2) &&
+            require(sha256(jsonBytes(saved)) == digest && saved["schema_version"].asInt() == 2 &&
                             saved["profiles"].isArray() && saved["profiles"].size() <= 16,
                     "imports integrity");
             imports_ = saved["profiles"];
-            Json::Value migrated(Json::arrayValue);
             std::set<std::string> ids;
-            for (auto p : imports_) {
+            for (const auto& p : imports_) {
                 const auto id = p["id"].asString();
                 require(id.rfind("imported/", 0) == 0 && p["imported"].asBool() &&
                                 p["source_name"].isString() &&
@@ -205,31 +209,10 @@ ProfileStore::ProfileStore(std::string root, std::string userDirectory) : root_(
                             "import home identity");
                 }
                 validate(p, id, p["entries"].size());
-                const std::string canonical = "imported/" + p["source_sha256"].asString();
-                if (version == 1) {
-                    p["id"] = canonical;
-                    p["legacy_ids"] = Json::Value(Json::arrayValue);
-                    if (id != canonical) p["legacy_ids"].append(id);
-                    bool merged = false;
-                    for (auto& existing : migrated) {
-                        if (existing["id"].asString() != canonical) continue;
-                        require(existing["entries"] == p["entries"], "duplicate import contents");
-                        for (const auto& home : p["home_plmns"])
-                            if (std::find(existing["home_plmns"].begin(), existing["home_plmns"].end(),
-                                          home) == existing["home_plmns"].end())
-                                existing["home_plmns"].append(home);
-                        for (const auto& alias : p["legacy_ids"]) existing["legacy_ids"].append(alias);
-                        merged = true;
-                        break;
-                    }
-                    if (!merged) migrated.append(p);
-                } else {
-                    require(id == canonical && ids.insert(id).second && p["legacy_ids"].isArray(),
-                            "import source identity");
-                    migrated.append(p);
-                }
+                require(id == "imported/" + p["source_sha256"].asString() &&
+                                ids.insert(id).second && p["legacy_ids"].isArray(),
+                        "import source identity");
             }
-            imports_ = migrated;
             std::set<std::string> aliases;
             for (const auto& profile : imports_) aliases.insert(profile["id"].asString());
             for (const auto& profile : imports_) {
@@ -242,16 +225,13 @@ ProfileStore::ProfileStore(std::string root, std::string userDirectory) : root_(
                                     aliases.insert(text).second, "import legacy identity");
                 }
             }
-            if (version == 1) saveImports(imports_, choices_);
-            else {
-                choices_ = saved["choices"];
-                require(choices_.isObject() && choices_.size() <= 256, "import choices bounds");
-                for (const auto& home : choices_.getMemberNames()) {
-                    require((home.size() == 5 || home.size() == 6) &&
-                                    home.find_first_not_of("0123456789") == std::string::npos &&
-                                    choices_[home].isString() && choices_[home].asString().size() <= 128,
-                            "import choice identity");
-                }
+            choices_ = saved["choices"];
+            require(choices_.isObject() && choices_.size() <= 256, "import choices bounds");
+            for (const auto& home : choices_.getMemberNames()) {
+                require((home.size() == 5 || home.size() == 6) &&
+                                home.find_first_not_of("0123456789") == std::string::npos &&
+                                choices_[home].isString() && choices_[home].asString().size() <= 128,
+                        "import choice identity");
             }
         } else
             require(errno == ENOENT, "imports access");
