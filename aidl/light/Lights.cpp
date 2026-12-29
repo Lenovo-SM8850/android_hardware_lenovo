@@ -4,7 +4,9 @@
 
 #include "Lights.h"
 #include "RingEffectEncoder.h"
+#include "RingOwner.h"
 
+#include <algorithm>
 #include <mutex>
 
 namespace aidl::android::hardware::light {
@@ -12,6 +14,7 @@ namespace {
 constexpr std::array<LightType, 3> kTypes = {LightType::BATTERY, LightType::NOTIFICATIONS,
                                            LightType::ATTENTION};
 constexpr std::array<size_t, 3> kPriority = {1, 2, 0};
+constexpr size_t kNotifications = 1;
 }  // namespace
 
 int Lights::initialize() {
@@ -74,7 +77,12 @@ ndk::ScopedAStatus Lights::clearEffect() {
 
 ndk::ScopedAStatus Lights::applyLocked() {
     int error = 0;
-    if (mEffect) {
+    const bool black = mEffect && mEffect->brightness == 0 &&
+            std::all_of(mEffect->colors.begin(), mEffect->colors.end(),
+                        [](int32_t color) { return color == 0; });
+    if (::lenovo::lightring::ringOwner(mEffect.has_value(), black,
+                                       Aw22xxx::isActive(mStates[kNotifications])) ==
+        ::lenovo::lightring::RingOwner::EFFECT) {
         error = mBackend.applyPayload(::lenovo::lightring::encodeEffect(
                 mEffect->type, mEffect->colors, mEffect->speed, mEffect->brightness));
     } else {
