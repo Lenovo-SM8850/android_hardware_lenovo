@@ -91,10 +91,6 @@ public final class CoordinatorStateTest {
         check(CoordinatorState.shouldNotifyUnsupported(false, "45008:1891:1891", "45008:1890:1891"));
         check(CoordinatorState.shouldResetCarrierNotice(false, "46000:1:1", "45008:1890:1890"));
         controlOnlyRestartChecks();
-        check(!CoordinatorState.shouldMigrateAutomatic(false, false)); // Fresh install stays OFF.
-        check(CoordinatorState.shouldMigrateAutomatic(false, true)); // Saved journal retains ON.
-        check(!CoordinatorState.shouldMigrateAutomatic(true, true)); // Explicit OFF takes precedence.
-        check(!CoordinatorState.shouldMigrateAutomatic(true, false)); // Explicit ON takes precedence.
         check(CoordinatorState.isRestartPending("baseline_restart_pending"));
         check(CoordinatorState.isRestartPending("restart_pending"));
         check(!CoordinatorState.isRestartPending("committed"));
@@ -167,6 +163,12 @@ public final class CoordinatorStateTest {
                 "waiting_for_identity", kt, "", kt)); // Old journal survives loader restart.
         check(!CoordinatorState.shouldInitializeAutomatic(true, 0, "error", kt));
         check(!CoordinatorState.shouldInitializeAutomatic(true, 0, "waiting_for_identity", kt));
+        // Cleared app data reads as OFF beside a loader that is still ON: the card shows the
+        // default, OFF is dispatched with or without a SIM, and nothing turns the loader on.
+        check(!CoordinatorState.shouldInitializeAutomatic(true, 0, "committed", kt));
+        check(CoordinatorState.displayState("committed", kt, source, kt, false, true)
+                .equals("default"));
+        check(CoordinatorState.shouldCoordinate(false, 0) && CoordinatorState.shouldCoordinate(false, 1));
         check(CoordinatorState.shouldInitializeAutomatic(true, 1, "error", kt)); // Explicit ON retry.
         check(CoordinatorState.shouldInitializeAutomatic(false, 0, "disabled", ""));
         check(!CoordinatorState.shouldInitializeAutomatic(false, 1, "restart_pending", ""));

@@ -475,15 +475,10 @@ public final class McfgCoordinatorService extends Service {
             connect();
             renewContext(epoch);
             // Propagate an explicit OFF before status can read the ON journal's
-            // firmware metadata. Missing legacy preferences still migrate below.
+            // firmware metadata.
             boolean disabledBeforeStatus = !enabled && prefs.contains("automatic")
                     && (configuredVersion != version || prefs.getBoolean("disable_requested", false));
             McfgStatus status = disabledBeforeStatus ? worker.setEnabled(false) : worker.getStatus();
-            // Older installs may have saved ON only in the HAL journal.
-            if (CoordinatorState.shouldMigrateAutomatic(prefs.contains("automatic"), status.enabled)) {
-                prefs.edit().putBoolean("automatic", true).commit();
-                enabled = true;
-            }
             if (!CoordinatorState.shouldCoordinate(enabled, loadedSimCount)) return;
             if (version != configVersion) return;
             // Recovery does not require a carrier candidate. Dispatch before

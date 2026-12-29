@@ -171,10 +171,6 @@ final class CoordinatorState {
         return id >= 0 && slot >= 0 && id == mappedId && present;
     }
 
-    static boolean shouldMigrateAutomatic(boolean hasPreference, boolean loaderEnabled) {
-        return !hasPreference && loaderEnabled;
-    }
-
     static boolean shouldConfigureAutomatic(boolean enabled, boolean previousEnabled,
             boolean explicitRequest) {
         return enabled != previousEnabled || explicitRequest;
