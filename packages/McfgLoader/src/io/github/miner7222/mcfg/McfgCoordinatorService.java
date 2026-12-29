@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package io.github.miner7222.mcfg;
 
-import android.app.NotificationManager;
 import android.app.Service;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -175,10 +174,6 @@ public final class McfgCoordinatorService extends Service {
         automaticEnabled = prefs.getBoolean("automatic", false);
         subscriptions = getSystemService(SubscriptionManager.class);
         subscriptions.addOnSubscriptionsChangedListener(getMainExecutor(), subListener);
-        NotificationManager manager = getSystemService(NotificationManager.class);
-        // Remove the status notification and channel left by earlier versions.
-        manager.cancel(1);
-        manager.deleteNotificationChannel("mcfg");
         prefs.registerOnSharedPreferenceChangeListener(preferenceListener);
         IntentFilter filter = new IntentFilter(CarrierConfigManager.ACTION_CARRIER_CONFIG_CHANGED);
         filter.addAction(TelephonyManager.ACTION_SIM_APPLICATION_STATE_CHANGED);
