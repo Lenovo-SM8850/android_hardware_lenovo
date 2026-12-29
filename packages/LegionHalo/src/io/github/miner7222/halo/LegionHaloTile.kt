@@ -20,17 +20,21 @@ class LegionHaloTile : TileService() {
     }
     override fun onClick() {
         super.onClick()
-        RingController.preferences.edit().putBoolean("enabled", !RingController.enabled()).apply()
+        RingController.preferences.edit().apply {
+            putBoolean("enabled", !active())
+            if (!active()) putBoolean("ring_enabled", true)
+        }.apply()
         update()
     }
+    private fun active() = RingController.ringEnabled() && RingController.enabled()
     private fun update() {
         val tile = qsTile ?: return
         tile.state = when {
             UserHandle.myUserId() != UserHandle.USER_SYSTEM -> Tile.STATE_UNAVAILABLE
-            RingController.enabled() -> Tile.STATE_ACTIVE
+            active() -> Tile.STATE_ACTIVE
             else -> Tile.STATE_INACTIVE
         }
-        tile.subtitle = if (RingController.enabled() && !RingController.allowed()) getString(R.string.paused)
+        tile.subtitle = if (active() && !RingController.allowed()) getString(R.string.paused)
             else if (!RingController.connected) getString(R.string.service_unavailable) else null
         tile.updateTile()
     }

@@ -41,12 +41,11 @@ object RingController {
     private var scene = "idle"
     private var outputMode: String? = null
     private var pulseLevel: Int? = null
-    private var clearPending = false
     private var retryAt = 0L
     private var lastWriteAt = 0L
     @Volatile var connected = false
         private set
-    private var effectActive: Boolean? = null
+    private var available: Boolean? = null
     private val applyState = Runnable { apply() }
     private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         refresh()
@@ -65,9 +64,7 @@ object RingController {
         preferences = context.getSharedPreferences("light_ring", Context.MODE_PRIVATE)
         handler = Handler(HandlerThread("HaloRingWorker").apply { start() }.looper)
         if (UserHandle.myUserId() != UserHandle.USER_SYSTEM) return
-        Settings.Secure.putIntForUser(context.contentResolver, ReactiveSettings.AVAILABLE,
-            0, UserHandle.USER_SYSTEM)
-        effectChanged(false)
+        publishAvailable()
         session = ReactiveSession(context, handler) { refresh() }
         pulses = AudioPulseWorker(handler, { level ->
             pulseLevel = level
@@ -100,11 +97,16 @@ object RingController {
     }
 
     fun enabled() = preferences.getBoolean("enabled", false)
-    fun allowed(): Boolean {
+    fun ringEnabled() = preferences.getBoolean("ring_enabled", true)
+    fun allowed() = output() == RingOutput.EFFECT
+    private fun output(): RingOutput {
         val power = context.getSystemService(PowerManager::class.java)
-        return UserHandle.myUserId() == UserHandle.USER_SYSTEM &&
-            ActivityManager.getCurrentUser() == UserHandle.USER_SYSTEM &&
-            power.isInteractive && !power.isPowerSaveMode
+        return ringOutput(
+            ownerInFront = UserHandle.myUserId() == UserHandle.USER_SYSTEM &&
+                ActivityManager.getCurrentUser() == UserHandle.USER_SYSTEM,
+            ringEnabled = ringEnabled(),
+            interactive = power.isInteractive,
+            powerSave = power.isPowerSaveMode)
     }
     fun refresh() {
         if (UserHandle.myUserId() != UserHandle.USER_SYSTEM) return
@@ -117,21 +119,22 @@ object RingController {
     private fun connectionChanged(value: Boolean) {
         if (connected != value) {
             connected = value
-            Settings.Secure.putIntForUser(context.contentResolver, ReactiveSettings.AVAILABLE,
-                if (value) 1 else 0, UserHandle.USER_SYSTEM)
             updateTile()
         }
+        publishAvailable()
     }
 
-    private fun effectChanged(active: Boolean) {
-        if (effectActive != active && Settings.Secure.putIntForUser(context.contentResolver,
-                ReactiveSettings.EFFECT_ACTIVE, if (active) 1 else 0, UserHandle.USER_SYSTEM)) {
-            effectActive = active
+    private fun publishAvailable() {
+        val value = connected && ringEnabled()
+        if (available != value && Settings.Secure.putIntForUser(context.contentResolver,
+                ReactiveSettings.AVAILABLE, if (value) 1 else 0, UserHandle.USER_SYSTEM)) {
+            available = value
         }
     }
 
     private fun apply() {
-        val allowed = allowed()
+        val output = output()
+        val allowed = output == RingOutput.EFFECT
         val music = preferences.getBoolean("react_music", true)
         val games = preferences.getBoolean("react_games", true)
         session.track(allowed && ReactiveSettings.enabled(context) && (music || games))
@@ -164,6 +167,12 @@ object RingController {
         val brightness = preferences.getInt("brightness", 128).coerceIn(0, 255)
         val contentColor = contentColors.color(palette[0])
         val effect = when {
+            output == RingOutput.MUTED -> Effect().apply {
+                type = 0
+                colors = intArrayOf(0)
+                speed = 1
+                this.brightness = 0
+            }
             !allowed -> null
             reactive && pulseLevel != null -> Effect().apply {
                 type = 0
@@ -186,7 +195,10 @@ object RingController {
             }
             else -> null
         }
+        // An all-black effect means a muted ring to the light service, which then hides notifications.
+        if (output != RingOutput.MUTED && effect?.brightness == 0) effect.colors = intArrayOf(0xFFFFFF)
         val mode = when {
+            output == RingOutput.MUTED -> "muted"
             effect == null -> "off"
             reactive && pulseLevel != null -> "$scene pulse"
             reactive -> "$scene fallback ${effect.type}"
@@ -219,11 +231,6 @@ object RingController {
                 remote = ILightRing.Stub.asInterface(candidate)
                 lastEffect = null
             }
-            if (clearPending) {
-                remote!!.clearEffect()
-                lastEffect = "off"
-                clearPending = false
-            }
             val key = effect?.let { "${it.type}:${it.colors.joinToString()}:${it.speed}:${it.brightness}" }
                 ?: "off"
             if (lastEffect != key) {
@@ -238,7 +245,6 @@ object RingController {
                 lastEffect = key
                 lastWriteAt = SystemClock.uptimeMillis()
             }
-            effectChanged(effect != null)
             connectionChanged(true)
         } catch (exception: Exception) {
             val message = when (exception) {
@@ -247,8 +253,6 @@ object RingController {
                 else -> "Light service could not apply effect"
             }
             Log.w("LegionHalo", message, exception)
-            // Clear a partially applied request before restoring manual control on reconnect.
-            clearPending = true
             disconnect()
         }
     }
@@ -256,12 +260,10 @@ object RingController {
     private fun disconnect() {
         pulses.stop(resetFailure = true)
         session.pauseForHal()
-        clearPending = true
         pulseLevel = null
         remote = null
         binder = null
         lastEffect = null
-        effectChanged(false)
         connectionChanged(false)
         retryAt = SystemClock.uptimeMillis() + 2000
         handler.removeCallbacks(applyState)

@@ -3,6 +3,7 @@
 package io.github.miner7222.halo
 
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.database.ContentObserver
@@ -15,34 +16,32 @@ import android.os.SystemClock
 import android.os.UserHandle
 import android.provider.Settings
 import android.util.TypedValue
-import android.view.Gravity
 import android.view.View
-import android.widget.TextView
-import androidx.preference.ListPreference
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceGroupAdapter
 import androidx.preference.PreferenceManager
-import androidx.preference.PreferenceViewHolder
-import androidx.preference.SwitchPreferenceCompat
 import androidx.recyclerview.widget.RecyclerView
+import com.android.settingslib.PrimarySwitchPreference
 import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity
 import com.android.settingslib.widget.FooterPreference
 import com.android.settingslib.widget.IllustrationPreference
 import com.android.settingslib.widget.MainSwitchPreference
 import com.android.settingslib.widget.SettingsBasePreferenceFragment
 import com.android.settingslib.widget.SliderPreference
-import com.android.settingslib.widget.UntitledPreferenceCategory
-import com.google.android.material.slider.LabelFormatter
 import io.github.miner7222.settings.ContentWidth
+import lineageos.providers.LineageSettings
 
-class SettingsActivity : CollapsingToolbarBaseActivity() {
+abstract class HaloPageActivity(
+    private val titleRes: Int,
+    private val createFragment: () -> HaloPageFragment,
+) : CollapsingToolbarBaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setTitle(R.string.app_name)
+        setTitle(titleRes)
         ContentWidth.alignTitle(this, expandInLandscape = savedInstanceState == null)
         val frame = com.android.settingslib.collapsingtoolbar.R.id.content_frame
         if (supportFragmentManager.findFragmentById(frame) == null) {
-            supportFragmentManager.beginTransaction().add(frame, SettingsFragment()).commit()
+            supportFragmentManager.beginTransaction().add(frame, createFragment()).commit()
         }
     }
 
@@ -50,7 +49,7 @@ class SettingsActivity : CollapsingToolbarBaseActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         val frame = com.android.settingslib.collapsingtoolbar.R.id.content_frame
-        (supportFragmentManager.findFragmentById(frame) as? SettingsFragment)?.showResult(intent)
+        (supportFragmentManager.findFragmentById(frame) as? HaloPageFragment)?.showResult(intent)
     }
 
     // The base class reapplies its own theme on every call, so the dialog overlay goes on last.
@@ -58,164 +57,11 @@ class SettingsActivity : CollapsingToolbarBaseActivity() {
         super.getTheme().also { it.applyStyle(R.style.ThemeOverlay_Halo, true) }
 }
 
-class SettingsFragment : SettingsBasePreferenceFragment() {
-    private lateinit var colourGrid: ColourGridPreference
-    private lateinit var colourGroup: PreferenceCategory
-    private lateinit var speed: SliderPreference
-    private lateinit var brightness: SliderPreference
-    private lateinit var reactive: SwitchPreferenceCompat
-    private lateinit var rhythm: SwitchPreferenceCompat
-    private val reactiveObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
-        override fun onChange(selfChange: Boolean) {
-            reactive.isChecked = ReactiveSettings.enabled(requireContext())
-            updateStates()
-        }
-    }
-    private val settingsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == "colours") updateColours() else updateStates()
-    }
-
-    override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+abstract class HaloPageFragment : SettingsBasePreferenceFragment() {
+    protected fun preparePreferences() {
         preferenceManager.setStorageDeviceProtected()
         preferenceManager.sharedPreferencesName = "light_ring"
         preferenceManager.preferenceComparisonCallback = PreferenceManager.SimplePreferenceComparisonCallback()
-        val context = requireContext()
-        val screen = preferenceManager.createPreferenceScreen(context)
-        preferenceScreen = screen
-        screen.addPreference(IllustrationPreference(context).apply {
-            isSelectable = false
-            setLottieAnimationResId(R.raw.legion_halo)
-            setContentDescription(R.string.settings_summary)
-            if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
-                // The invisible tablet background still reserves space above the switch.
-                setOnBindListener { view ->
-                    val frame = view.parent as? View ?: return@setOnBindListener
-                    frame.layoutParams = frame.layoutParams.apply {
-                        height = minOf(view.maxHeight, view.resources.displayMetrics.heightPixels / 3)
-                    }
-                }
-            }
-        })
-        screen.addPreference(MainSwitchPreference(context).apply {
-            key = KEY_ENABLED
-            setTitle(R.string.enabled)
-            setDefaultValue(false)
-        })
-        // The speed is stored as the same "0".."2" string the ring controller reads.
-        val speedNames = arrayOf(getString(R.string.slow), getString(R.string.normal), getString(R.string.fast))
-        speed = object : SliderPreference(context) {
-            override fun onBindViewHolder(holder: PreferenceViewHolder) {
-                super.onBindViewHolder(holder)
-                // Without RTL support, TextView uses gravity instead of the layout's viewEnd.
-                (holder.findViewById(android.R.id.text2) as? TextView)?.gravity = Gravity.END
-            }
-        }.apply {
-            key = "speed"
-            isPersistent = false
-            setTitle(R.string.speed)
-            min = 0
-            max = 2
-            sliderIncrement = 1
-            setTickVisible(true)
-            setTextStart(R.string.slow)
-            setTextEnd(R.string.fast)
-            showSliderValue = true
-            setLabelFormater(LabelFormatter { value -> speedNames[value.toInt().coerceIn(0, 2)] })
-            value = RingController.preferences.getString("speed", "1")!!.toInt().coerceIn(0, 2)
-            setOnPreferenceChangeListener { _, newValue ->
-                RingController.preferences.edit().putString("speed", (newValue as Int).toString()).apply()
-                true
-            }
-        }
-        colourGrid = ColourGridPreference(context).apply {
-            key = "colours_grid"
-            colours = ColourPalette.load()
-            onSelect = { index ->
-                ColourPickerDialog.newInstance(index, ColourPalette.load()[index]).show(
-                    parentFragmentManager, "colour_picker")
-            }
-            onMove = { from, to -> moveColour(from, to) }
-        }
-        val effect = ListPreference(context).apply {
-            key = "effect"
-            setTitle(R.string.effect)
-            setDialogTitle(R.string.effect)
-            entries = arrayOf(getString(R.string.static_colour), getString(R.string.breathing),
-                getString(R.string.rainbow), getString(R.string.colour_cycle))
-            entryValues = arrayOf("0", "1", "2", "3")
-            setDefaultValue("2")
-            summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
-        }
-        screen.addPreference(effect)
-        colourGroup = PreferenceCategory(context).apply {
-            setTitle(R.string.colours)
-        }
-        screen.addPreference(colourGroup)
-        colourGroup.addPreference(colourGrid)
-        screen.addPreference(speed)
-        brightness = SliderPreference(context).apply {
-            key = "brightness"
-            setTitle(R.string.brightness)
-            min = 0
-            max = 255
-            sliderIncrement = 1
-            showSliderValue = true
-            setDefaultValue(128)
-        }
-        screen.addPreference(brightness)
-        reactive = SwitchPreferenceCompat(context).apply {
-            key = ReactiveSettings.ENABLED
-            isPersistent = false
-            setTitle(R.string.react_enabled)
-            isChecked = ReactiveSettings.enabled(context)
-            isEnabled = UserHandle.myUserId() == UserHandle.USER_SYSTEM
-            setOnPreferenceChangeListener { _, value ->
-                ReactiveSettings.setEnabled(context, value as Boolean)
-            }
-        }
-        screen.addPreference(reactive)
-        // The options sit in their own card below the switch that governs them.
-        val reactiveOptions = UntitledPreferenceCategory(context)
-        screen.addPreference(reactiveOptions)
-        listOf(
-            "react_music" to R.string.react_music,
-            "react_games" to R.string.react_games,
-            "react_rhythm" to R.string.react_rhythm,
-        ).forEach { (setting, title) ->
-            val option = SwitchPreferenceCompat(context).apply {
-                key = setting
-                setTitle(title)
-                setDefaultValue(true)
-            }
-            reactiveOptions.addPreference(option)
-            option.dependency = ReactiveSettings.ENABLED
-            if (setting == "react_rhythm") rhythm = option
-        }
-        screen.addPreference(FooterPreference(context).apply {
-            title = getString(R.string.availability)
-        })
-        // Dependencies resolve against the hierarchy, so set them after the rows are added.
-        listOf(effect, speed).forEach { it.dependency = KEY_ENABLED }
-        updateStates()
-    }
-
-    private fun updateStates() {
-        val preferences = RingController.preferences
-        val type = preferences.getString("effect", "2")!!
-        val enabled = RingController.enabled()
-        val targets = preferences.getBoolean("react_music", true) || preferences.getBoolean("react_games", true)
-        val reacting = reactive.isChecked && targets
-        // Rainbow rotation has a fixed speed, so its slider stays visible but disabled.
-        val hasSpeed = type == "1" || type == "3"
-        speed.isEnabled = hasSpeed
-        speed.summary = if (hasSpeed) null else getString(R.string.speed_unavailable)
-        // Without the main switch, reactions still use the brightness and the first colour.
-        colourGroup.isEnabled = enabled || reacting
-        brightness.isEnabled = enabled || reacting
-        val multiple = (type == "2" || type == "3") && (enabled || !reacting)
-        if (colourGrid.multiple != multiple) colourGrid.multiple = multiple
-        rhythm.isEnabled = targets
-        rhythm.summary = if (reactive.isChecked && !targets) getString(R.string.react_rhythm_unavailable) else null
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -240,33 +86,207 @@ class SettingsFragment : SettingsBasePreferenceFragment() {
             list.postDelayed({ list.removeItemDecoration(highlight) }, HIGHLIGHT_MS)
         }
     }
+}
 
-    // Moving a colour keeps the slots in place and shifts the colours between them.
-    private fun moveColour(from: Int, to: Int) {
-        val palette = ColourPalette.load().toMutableList()
-        if (!colourGrid.multiple || from !in palette.indices || to !in palette.indices || from == to) return
-        palette.add(to, palette.removeAt(from))
-        ColourPalette.save(palette)
+class SettingsActivity : HaloPageActivity(R.string.app_name, ::SettingsFragment)
+
+class SettingsFragment : HaloPageFragment() {
+    private lateinit var ringSwitch: MainSwitchPreference
+    private lateinit var lightEffect: PrimarySwitchPreference
+    private lateinit var reactions: PrimarySwitchPreference
+    private lateinit var brightness: SliderPreference
+    private lateinit var statusGroup: PreferenceCategory
+    private lateinit var notificationLight: PrimarySwitchPreference
+    private lateinit var batteryLight: PrimarySwitchPreference
+    private lateinit var notificationIntent: Intent
+    private lateinit var batteryIntent: Intent
+    private val reactiveObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) {
+            if (isAdded) updateStates()
+        }
+    }
+    private val statusObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) {
+            if (isAdded) updateStatus()
+        }
+    }
+    private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        updateStates()
     }
 
-    private fun updateColours() {
-        colourGrid.colours = ColourPalette.load()
+    override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+        preparePreferences()
+        val context = requireContext()
+        val screen = preferenceManager.createPreferenceScreen(context)
+        preferenceScreen = screen
+        screen.addPreference(IllustrationPreference(context).apply {
+            isSelectable = false
+            setLottieAnimationResId(R.raw.legion_halo)
+            setContentDescription(R.string.settings_summary)
+            if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+                // The invisible tablet background still reserves space above the switch.
+                setOnBindListener { view ->
+                    val frame = view.parent as? View ?: return@setOnBindListener
+                    frame.layoutParams = frame.layoutParams.apply {
+                        height = minOf(view.maxHeight, view.resources.displayMetrics.heightPixels / 3)
+                    }
+                }
+            }
+        })
+        ringSwitch = MainSwitchPreference(context).apply {
+            key = KEY_RING_ENABLED
+            setTitle(R.string.ring_enabled)
+            setDefaultValue(true)
+        }
+        screen.addPreference(ringSwitch)
+
+        val screenOnGroup = PreferenceCategory(context).apply {
+            setTitle(R.string.screen_on_category)
+        }
+        screen.addPreference(screenOnGroup)
+        lightEffect = PrimarySwitchPreference(context).apply {
+            key = KEY_ENABLED
+            setTitle(R.string.light_effect)
+            setDefaultValue(false)
+            intent = Intent(context, EffectActivity::class.java)
+        }
+        screenOnGroup.addPreference(lightEffect)
+        reactions = PrimarySwitchPreference(context).apply {
+            key = ReactiveSettings.ENABLED
+            isPersistent = false
+            setTitle(R.string.media_and_games)
+            intent = Intent(context, ReactionsActivity::class.java)
+            bindSwitch { checked ->
+                ReactiveSettings.setEnabled(context, checked).also { written ->
+                    if (written) updateStates()
+                }
+            }
+        }
+        screenOnGroup.addPreference(reactions)
+        brightness = SliderPreference(context).apply {
+            key = "brightness"
+            setTitle(R.string.effect_brightness)
+            min = 0
+            max = 255
+            sliderIncrement = 1
+            showSliderValue = true
+            setDefaultValue(128)
+        }
+        screenOnGroup.addPreference(brightness)
+
+        statusGroup = PreferenceCategory(context).apply {
+            setTitle(R.string.status_category)
+        }
+        screen.addPreference(statusGroup)
+        notificationIntent = StatusLights.notificationIntent()
+        notificationLight = PrimarySwitchPreference(context).apply {
+            key = Settings.System.NOTIFICATION_LIGHT_PULSE
+            isPersistent = false
+            setTitle(R.string.notification_light)
+            intent = notificationIntent
+            bindSwitch { checked -> StatusLights.setNotificationEnabled(context, checked) }
+        }
+        statusGroup.addPreference(notificationLight)
+        batteryIntent = StatusLights.batteryIntent()
+        batteryLight = PrimarySwitchPreference(context).apply {
+            key = LineageSettings.System.BATTERY_LIGHT_ENABLED
+            isPersistent = false
+            setTitle(R.string.battery_light)
+            setSummary(R.string.battery_light_summary)
+            intent = batteryIntent
+            bindSwitch { checked -> StatusLights.setBatteryEnabled(context, checked) }
+        }
+        statusGroup.addPreference(batteryLight)
+
+        screen.addPreference(FooterPreference(context).apply {
+            title = getString(R.string.availability)
+        })
+        // Dependencies resolve against the hierarchy, so set them after the rows are added.
+        listOf(lightEffect, reactions, brightness, notificationLight, batteryLight)
+            .forEach { it.dependency = KEY_RING_ENABLED }
+        updateStates()
+    }
+
+    private fun PrimarySwitchPreference.bindSwitch(write: (Boolean) -> Boolean) {
+        setOnPreferenceChangeListener { _, value ->
+            val checked = value as Boolean
+            val written = write(checked)
+            // CompoundButton flips before onClick, so revert the widget when the write is rejected.
+            if (!written) switch?.isChecked = !checked
+            written
+        }
+    }
+
+    private fun updateStates() {
+        val context = requireContext()
+        val preferences = RingController.preferences
+        val ringOn = RingController.ringEnabled()
+        if (ringSwitch.isChecked != ringOn) ringSwitch.isChecked = ringOn
+        val enabled = RingController.enabled()
+        val reactiveEnabled = ReactiveSettings.enabled(context)
+        val music = preferences.getBoolean("react_music", true)
+        val games = preferences.getBoolean("react_games", true)
+        val targets = music || games
+        val reacting = reactiveEnabled && targets
+        val systemUser = UserHandle.myUserId() == UserHandle.USER_SYSTEM
+        lightEffect.setChecked(enabled)
+        lightEffect.setSwitchEnabled(ringOn)
+        lightEffect.setSummary(effectNameRes(preferences.getString("effect", "2")))
+        reactions.setChecked(reactiveEnabled)
+        reactions.setSwitchEnabled(ringOn && systemUser)
+        reactions.summary = when {
+            music && games -> getString(
+                R.string.react_targets_both,
+                getString(R.string.react_music),
+                getString(R.string.react_games),
+            )
+            music -> getString(R.string.react_music)
+            games -> getString(R.string.react_games)
+            else -> getString(R.string.react_none)
+        }
+        // Without the light effect switch, reactions still use the brightness.
+        brightness.isEnabled = ringOn && (enabled || reacting)
+        updateStatus()
+    }
+
+    private fun updateStatus() {
+        val context = requireContext()
+        val ringOn = RingController.ringEnabled()
+        val hasNotification = StatusLights.resolves(context, notificationIntent)
+        val hasBattery = StatusLights.resolves(context, batteryIntent)
+        notificationLight.isVisible = hasNotification
+        batteryLight.isVisible = hasBattery
+        statusGroup.isVisible = hasNotification || hasBattery
+        if (hasNotification) {
+            notificationLight.setChecked(StatusLights.notificationEnabled(context))
+            notificationLight.setSwitchEnabled(ringOn)
+            notificationLight.setSummary(
+                if (StatusLights.notificationScreenOn(context)) R.string.notification_light_screen_on
+                else R.string.notification_light_screen_off
+            )
+        }
+        if (hasBattery) {
+            batteryLight.setChecked(StatusLights.batteryEnabled(context))
+            batteryLight.setSwitchEnabled(ringOn)
+        }
     }
 
     override fun onStart() {
         super.onStart()
-        requireContext().contentResolver.registerContentObserver(
+        val context = requireContext()
+        context.contentResolver.registerContentObserver(
             Settings.Secure.getUriFor(ReactiveSettings.ENABLED), false,
             reactiveObserver, UserHandle.USER_SYSTEM
         )
-        reactive.isChecked = ReactiveSettings.enabled(requireContext())
+        StatusLights.observe(context, statusObserver)
         RingController.preferences.registerOnSharedPreferenceChangeListener(settingsListener)
-        updateColours()
         updateStates()
     }
 
     override fun onStop() {
-        requireContext().contentResolver.unregisterContentObserver(reactiveObserver)
+        val context = requireContext()
+        context.contentResolver.unregisterContentObserver(reactiveObserver)
+        StatusLights.unobserve(context, statusObserver)
         RingController.preferences.unregisterOnSharedPreferenceChangeListener(settingsListener)
         super.onStop()
     }
@@ -298,4 +318,5 @@ private class SearchHighlight(
     }
 }
 
+private const val KEY_RING_ENABLED = "ring_enabled"
 private const val KEY_ENABLED = "enabled"

@@ -12,6 +12,7 @@ android_app {
     system_ext_specific: true,
     privileged: true,
     static_libs: [
+        "org.lineageos.platform.internal",
         "vendor.lenovo.hardware.lightring-V1-java",
         "androidx.preference_preference",
         "androidx.palette_palette",

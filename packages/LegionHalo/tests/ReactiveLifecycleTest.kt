@@ -15,6 +15,7 @@ import android.os.Handler
 
 fun main() {
     testContentColors()
+    testRingPolicy()
     val handler = Handler()
     val levels = mutableListOf<Int?>()
     var errors = 0

@@ -3,8 +3,20 @@
 <resources>
     <string name="app_name">Legion Halo</string>
     <string name="settings_summary">Set back-panel light colors and effects.</string>
-    <string name="enabled">Use light effect</string>
-    <string name="availability">Works with the screen on and Battery Saver off.</string>
+    <string name="ring_enabled">Use Legion Halo</string>
+    <string name="screen_on_category">With the screen on</string>
+    <string name="light_effect">Light effect</string>
+    <string name="media_and_games">Media and games</string>
+    <string name="react_targets_both" translatable="false">%1$s, %2$s</string>
+    <string name="react_none">None</string>
+    <string name="effect_brightness">Effect brightness</string>
+    <string name="status_category">Status</string>
+    <string name="notification_light">Notification light</string>
+    <string name="notification_light_screen_off">With the screen off</string>
+    <string name="notification_light_screen_on">With the screen on or off</string>
+    <string name="battery_light">Battery light</string>
+    <string name="battery_light_summary">When no effect or notification is showing</string>
+    <string name="availability">Effects pause in Battery Saver. The notification and battery lights keep working.</string>
     <string name="effect">Effect</string>
     <string name="static_colour">Static color</string>
     <string name="breathing">Breathing</string>
@@ -18,7 +30,6 @@
     <string name="normal">Normal</string>
     <string name="fast">Fast</string>
     <string name="brightness">Brightness</string>
-    <string name="react_enabled">React to media and games</string>
     <string name="react_music">Media</string>
     <string name="react_games">Games</string>
     <string name="react_rhythm">Follow audio rhythm</string>
