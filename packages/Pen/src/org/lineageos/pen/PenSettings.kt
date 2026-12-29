@@ -46,18 +46,6 @@ internal object PenSettings {
     fun setHapticLevel(context: Context, user: Int, level: Int) =
         putInt(context, HAPTIC_LEVEL, level.coerceIn(MIN_HAPTIC_LEVEL, MAX_HAPTIC_LEVEL), user)
 
-    // The haptics toggle used to default to off. Only users that never stored a value move to the
-    // stock on-by-default; an explicit 0 from the old Settings toggle is left alone.
-    fun migrate(context: Context, user: Int) {
-        try {
-            if (Settings.Secure.getStringForUser(context.contentResolver, WRITING_HAPTICS, user) == null) {
-                Settings.Secure.putIntForUser(context.contentResolver, WRITING_HAPTICS, 1, user)
-            }
-        } catch (e: RuntimeException) {
-            android.util.Log.w("PenSettings", "Cannot migrate pen haptics default", e)
-        }
-    }
-
     private fun getInt(context: Context, key: String, def: Int, user: Int): Int = try {
         Settings.Secure.getIntForUser(context.contentResolver, key, def, user)
     } catch (e: RuntimeException) {

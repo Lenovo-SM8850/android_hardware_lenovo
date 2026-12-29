@@ -212,7 +212,6 @@ class PenService : Service() {
                 Intent.ACTION_USER_SWITCHED -> {
                     tail.reset()
                     endSession()
-                    PenSettings.migrate(this@PenService, ActivityManager.getCurrentUser())
                     updateEraser()
                     haptics.userSwitched()
                     accessory.forget()
@@ -286,7 +285,6 @@ class PenService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        PenSettings.migrate(this, ActivityManager.getCurrentUser())
         cap.recover()
         if (penTypes.containsKey(0x17ef to 0x622e)) {
             contentResolver.registerContentObserver(Settings.Secure.getUriFor(PenSettings.ERASER),
