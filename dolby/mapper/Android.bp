@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: Apache-2.0
+
+cc_library_shared {
+    name: "libdolbyui",
+    vendor_available: true,
+    compile_multilib: "64",
+    srcs: ["DVGraphicBufferMapper.cpp"],
+    cflags: [
+        "-Wall",
+        "-Werror",
+        "-fvisibility=hidden",
+    ],
+    header_libs: [
+        "libcutils_headers",
+        "libimapper_stablec",
+    ],
+    shared_libs: [
+        "libbinder_ndk",
+        "libdl",
+        "liblog",
+    ],
+}

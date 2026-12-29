@@ -9,4 +9,6 @@ PRODUCT_PACKAGES += \
 
 # Dolby Vision
 PRODUCT_PACKAGES += \
-    DolbyVision
+    DolbyVision \
+    libdolbyui \
+    libdolbyui.vendor
