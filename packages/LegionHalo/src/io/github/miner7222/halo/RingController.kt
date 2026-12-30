@@ -187,7 +187,11 @@ object RingController {
             Log.i("HaloReactive", "Output $outputMode -> $mode")
             outputMode = mode
         }
-        if (SystemClock.uptimeMillis() < retryAt) return
+        if (SystemClock.uptimeMillis() < retryAt) {
+            handler.removeCallbacks(applyState)
+            handler.postAtTime(applyState, retryAt)
+            return
+        }
         try {
             if (remote == null) {
                 val candidate = ServiceManager.checkService(SERVICE)
